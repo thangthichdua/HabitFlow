@@ -94,9 +94,11 @@ public sealed class Plan
             throw new BusinessRuleException("BR08", $"Kế hoạch đang ở trạng thái \"{Status.ToVietnamese()}\", không thể ghi kết quả.");
     }
 
-    /// <summary>Lịch của toàn kế hoạch; khi cập nhật kế hoạch đang chạy chỉ lấy các lượt sau onlyAfter.</summary>
-    public IReadOnlyList<HabitOccurrence> GenerateSchedule(DateTime? onlyAfter = null) =>
-        _habits.SelectMany(h => h.GenerateOccurrences(StartDate, EndDate, onlyAfter)).ToList();
+    /// <summary>Lịch của toàn kế hoạch, mỗi lượt kèm PlanHabit sinh ra nó (để dựng khung giờ khi kiểm tra trùng lịch).</summary>
+    public IReadOnlyList<ScheduledOccurrence> GenerateSchedule(DateTime? notBefore = null) =>
+        _habits.SelectMany(h => h.GenerateOccurrences(StartDate, EndDate, notBefore)
+                .Select(o => new ScheduledOccurrence(h, o)))
+            .ToList();
 
     internal static Plan Restore(int id, int userId, string name, string? note, DateOnly startDate, DateOnly endDate,
         PlanStatus status, IEnumerable<PlanHabit> habits)

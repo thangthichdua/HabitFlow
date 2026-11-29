@@ -55,11 +55,11 @@ public class PlanTests
     }
 
     [Fact]
-    public void TC19_RegenerateForActivePlan_KeepsOnlyOccurrencesAfterNow()
+    public void TC19_RegenerateForActivePlan_KeepsOnlyOccurrencesFromNow()
     {
         var planHabit = PlanHabit();
 
-        var future = planHabit.GenerateOccurrences(Day(2026, 12, 1), Day(2026, 12, 5), onlyAfter: At(2026, 12, 3, 6));
+        var future = planHabit.GenerateOccurrences(Day(2026, 12, 1), Day(2026, 12, 5), notBefore: At(2026, 12, 3, 6, 1));
 
         Assert.Equal([At(2026, 12, 4, 6), At(2026, 12, 5, 6)], future.Select(o => o.DueAt));
     }
