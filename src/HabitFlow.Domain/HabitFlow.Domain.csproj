@@ -6,4 +6,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Restore/Id chi mo cho tang luu tru va test, khong mo cho GUI/BLL -->
+    <InternalsVisibleTo Include="HabitFlow.DAL" />
+    <InternalsVisibleTo Include="HabitFlow.UnitTests" />
+    <InternalsVisibleTo Include="HabitFlow.IntegrationTests" />
+  </ItemGroup>
+
 </Project>
