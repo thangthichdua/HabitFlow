@@ -1,0 +1,41 @@
+# Tai lieu ca nhan / cua thay - khong bao gio dua len GitHub
+teams/
+chatgpt_brainstorm/
+graphify-out/
+KeHoach_*.pdf
+KeHoach_*.tex
+~$*
+
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+TestResults/
+publish/
+*.nupkg
+
+# Du lieu chay may (DB SQLite sinh ra khi chay)
+*.db
+*.db-shm
+*.db-wal
+
+# LaTeX build
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
