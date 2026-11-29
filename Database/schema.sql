@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS HabitCategories (
     UserId     INTEGER NOT NULL REFERENCES Users (UserId),
     Name       TEXT    NOT NULL COLLATE NOCASE CHECK (length(trim(Name)) BETWEEN 1 AND 50),
     SortOrder  INTEGER NOT NULL DEFAULT 0,
+    Color      TEXT    NOT NULL DEFAULT '#B4561E'
+                       CHECK (length(Color) = 7 AND substr(Color, 1, 1) = '#'),  -- màu khối trên lịch biểu
     UNIQUE (UserId, Name),
     UNIQUE (CategoryId, UserId)          -- đích của khóa ngoại kép từ Habits (BR09)
 );
@@ -53,24 +55,23 @@ CREATE TABLE IF NOT EXISTS Plans (
 );
 
 -- Liên kết n-n Plans <-> Habits có thuộc tính (mục tiêu + cấu hình lịch lặp).
+-- RecurrenceKind không bị khóa bằng danh sách IN: thêm một kiểu lặp mới (lớp RecurrenceRule mới, OCP)
+-- không phải sửa lược đồ; tính hợp lệ của tham số do Domain kiểm.
 CREATE TABLE IF NOT EXISTS PlanHabits (
     PlanHabitId           INTEGER PRIMARY KEY AUTOINCREMENT,
     PlanId                INTEGER NOT NULL REFERENCES Plans (PlanId) ON DELETE CASCADE,
     HabitId               INTEGER NOT NULL REFERENCES Habits (HabitId),
     TargetValue           REAL    NOT NULL CHECK (TargetValue > 0),
-    RecurrenceKind        TEXT    NOT NULL CHECK (RecurrenceKind IN ('Interval', 'Weekdays', 'MonthlyDay')),
+    RecurrenceKind        TEXT    NOT NULL CHECK (length(RecurrenceKind) BETWEEN 1 AND 30),
     IntervalValue         REAL,
     IntervalUnit          TEXT    CHECK (IntervalUnit IN ('Hour', 'Day', 'Week', 'Month', 'Year')),
     MonthDay              INTEGER CHECK (MonthDay BETWEEN 1 AND 31),
     StartTime             TEXT    NOT NULL,                       -- 'HH:mm'
     DurationMinutes       INTEGER NOT NULL CHECK (DurationMinutes BETWEEN 1 AND 1440),
-    ReminderMinutesBefore INTEGER CHECK (ReminderMinutesBefore >= 0),
+    ReminderMinutesBefore INTEGER CHECK (ReminderMinutesBefore BETWEEN 0 AND 1440),
     UNIQUE (PlanId, HabitId),
-    CHECK (
-        (RecurrenceKind = 'Interval'   AND IntervalValue > 0 AND IntervalUnit IS NOT NULL AND MonthDay IS NULL) OR
-        (RecurrenceKind = 'Weekdays'   AND IntervalValue IS NULL AND IntervalUnit IS NULL AND MonthDay IS NULL) OR
-        (RecurrenceKind = 'MonthlyDay' AND IntervalValue IS NULL AND IntervalUnit IS NULL AND MonthDay IS NOT NULL)
-    )
+    CHECK (IntervalValue IS NULL OR IntervalValue > 0),
+    CHECK ((IntervalValue IS NULL) = (IntervalUnit IS NULL))
 );
 
 CREATE TABLE IF NOT EXISTS PlanHabitWeekdays (
