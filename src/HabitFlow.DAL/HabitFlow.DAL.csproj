@@ -5,6 +5,20 @@
     <ProjectReference Include="..\HabitFlow.Domain\HabitFlow.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Nhung schema.sql vao DLL: khong phu thuoc duong dan khi chay o may cham -->
+    <EmbeddedResource Include="..\..\Database\schema.sql" LogicalName="HabitFlow.schema.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HabitFlow.IntegrationTests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

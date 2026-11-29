@@ -33,7 +33,29 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 | BR11 Nhắc | TC16, TC35, TC35b | BVA | `PlanHabit.Reconfigure`, `HabitOccurrence.ShouldRemind` | PlanTests, OccurrenceTests |
 | Bất biến khác | TC15, TC23, TC27, TC45, TC49 | EX + EP | thời lượng, thời hạn ≤ 5 năm, chuẩn hóa tên tiếng Việt, màu | PlanTests, EntityTests |
 
-Integration test (CSDL thật, đa bảng, rollback, báo cáo, phân quyền tại Service) bổ sung ở Khối 3.
+## Unit test – tầng Service (Mock repository bằng NSubstitute + đồng hồ giả, không CSDL)
+
+| Quy tắc | TC | Kiểm gì | Lớp test |
+|---------|----|---------|----------|
+| BR10 | SV01, SV02 | Khóa sau 5 lần sai và có lưu; không lộ tên đăng nhập tồn tại hay không | ServiceTests |
+| BR02 | SV03, SV11 | Kích hoạt trùng lịch: không ghi gì, không Commit; xem trước chỉ cảnh báo | ServiceTests |
+| BR10 | SV04, SV05, SV07 | Chặn tại Service: hủy kế hoạch người khác, ghi lượt người khác, Admin đọc dữ liệu cá nhân | ServiceTests |
+| BR04 + UC05 | SV06 | Lưu nhật ký: thưởng sớm, cập nhật lượt + nhật ký + Commit đúng một lần | ServiceTests |
+| BR04 | SV08 | Báo cáo chốt Bỏ lỡ lượt quá hạn ghi bù trước khi đếm | ServiceTests |
+| BR09 | SV09, SV10 | Trùng tên danh mục có dấu không phân biệt hoa/thường; không xóa danh mục còn thói quen | ServiceTests |
+
+## Integration test – SQLite thật + dữ liệu mẫu (`dotnet test tests/HabitFlow.IntegrationTests`)
+
+| TC | Loại (checklist 5.2) | Kiểm gì |
+|----|----------------------|---------|
+| IT01 | Dữ liệu mẫu | Đủ 9 bảng, ≥ 150 bản ghi, 4 trạng thái kế hoạch, 3 trạng thái lượt, từ 09/2026, có lượt n–n |
+| IT02 | **Đa bảng** | Kích hoạt kế hoạch: Plans + PlanHabitWeekdays + HabitOccurrences (14 lượt tính tay) |
+| IT03 | **Rollback tiêm lỗi** | Lỗi giả lập sau khi đã ghi 5 lượt → trạng thái vẫn Nháp, số lượt không đổi |
+| IT04 | **Báo cáo khớp tính tay** | R1 tháng/tuần, R2, R3 khớp `docs/DapAnDuLieuMau.md` |
+| IT05 | **RBAC tại Service** | Bình hủy kế hoạch / ghi lượt của An, Admin đọc danh mục → bị chặn; dữ liệu không đổi |
+| IT06 | Cập nhật kế hoạch (UC04) | Lượt quá khứ giữ mục tiêu 20, lượt tương lai sinh lại với 25, số lượt tương lai không đổi |
+| IT07 | Ghi bù + bảo mật | Ghi bù lượt 28/11 vào nhật ký 30/11, không thưởng; mật khẩu chỉ lưu dạng băm, salt khác nhau |
+| IT08 | n–n nhật ký | Lượt ghi ở 2 nhật ký: kết quả hiệu lực là bản mới nhất, mỗi nhật ký giữ giá trị riêng |
 
 ## Kiểm tra đột biến (mutation) – Cổng K1, 30/11/2026
 
@@ -50,3 +72,15 @@ Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit tes
 | M7 BR08: cho Nháp → Hoàn tất | 1 | Bị bắt |
 | M8 BR01: nới giới hạn 3000 lượt | 1 | Bị bắt |
 | M9 BR09: cho gán danh mục của người khác | 1 | Bị bắt |
+
+## Kiểm tra đột biến tầng Service/DAL – Cổng K2, 30/11/2026
+
+| Đột biến | Unit FAIL | Integration FAIL | Kết quả |
+|----------|----------:|-----------------:|---------|
+| B1 BR10: bỏ kiểm chủ sở hữu kế hoạch | 1 | 1 | Bị bắt |
+| B2 ACID: Dispose Commit thay vì Rollback | 0 | 1 | Bị bắt |
+| B3 BR10: bỏ kiểm lượt của người khác | 1 | 1 | Bị bắt |
+| B4 SQL: lấy kết quả cũ nhất thay vì mới nhất | 0 | 1 | Bị bắt (lần đầu **sống sót** → bổ sung IT08) |
+| B5 SQL: lọc "đến ngày" lệch 1 ngày | 0 | 1 | Bị bắt |
+| B6 R3: bỏ lượt còn chờ | 0 | 1 | Bị bắt |
+| B7 BR02: không kiểm trùng khi kích hoạt | 1 | 0 | Bị bắt |

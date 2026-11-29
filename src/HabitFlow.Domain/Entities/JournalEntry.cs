@@ -14,6 +14,9 @@ public sealed class JournalEntry
         Update(actualValue, recordedAt, note);
     }
 
+    internal static JournalEntry Restore(int occurrenceId, decimal actualValue, DateTime recordedAt, string? note) =>
+        new(occurrenceId, actualValue, recordedAt, note);
+
     internal void Update(decimal actualValue, DateTime recordedAt, string? note)
     {
         if (actualValue < 0)

@@ -1,5 +1,10 @@
 namespace HabitFlow.Domain;
 
+public sealed record ScheduledOccurrence(PlanHabit Source, HabitOccurrence Occurrence)
+{
+    public TimeSlot Slot(string label) => Source.SlotAt(Occurrence.DueAt, label);
+}
+
 /// <summary>
 /// Lớp liên kết n–n Plan ↔ Habit có thuộc tính: mục tiêu, luật lặp (Strategy), giờ bắt đầu, thời lượng, nhắc trước.
 /// Là Context của Strategy: chỉ gọi RecurrenceRule qua lớp cha.
@@ -48,11 +53,14 @@ public sealed class PlanHabit
 
     public TimeSlot SlotAt(DateTime dueAt, string label) => new(dueAt, dueAt.AddMinutes(DurationMinutes), label);
 
-    /// <summary>BR01: sinh lượt trong thời hạn kế hoạch; chỉ lấy lượt sau onlyAfter khi cập nhật kế hoạch đang chạy.</summary>
-    public IReadOnlyList<HabitOccurrence> GenerateOccurrences(DateOnly planStart, DateOnly planEnd, DateTime? onlyAfter = null)
+    /// <summary>
+    /// BR01: sinh lượt trong thời hạn kế hoạch, mốc lặp luôn tính từ ngày bắt đầu kế hoạch; notBefore bỏ các lượt
+    /// trước mốc (kích hoạt kế hoạch bắt đầu trong quá khứ, hoặc cập nhật kế hoạch đang chạy).
+    /// </summary>
+    public IReadOnlyList<HabitOccurrence> GenerateOccurrences(DateOnly planStart, DateOnly planEnd, DateTime? notBefore = null)
     {
         var occurrences = Rule.Occurrences(planStart, planEnd, StartTime)
-            .Where(at => onlyAfter is null || at > onlyAfter)
+            .Where(at => notBefore is null || at >= notBefore)
             .Take(MaxOccurrences + 1)
             .Select(at => new HabitOccurrence(Id, at, TargetValue))
             .ToList();

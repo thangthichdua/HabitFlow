@@ -10,4 +10,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- UserSession chi do AuthService tao; test can dung phien truc tiep -->
+    <InternalsVisibleTo Include="HabitFlow.UnitTests" />
+    <InternalsVisibleTo Include="HabitFlow.IntegrationTests" />
+  </ItemGroup>
+
 </Project>
