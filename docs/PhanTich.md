@@ -1,0 +1,218 @@
+# HabitFlow – Phân tích (Khối 1)
+
+Tài liệu nền cho code và cho báo cáo sau này. Lược đồ CSDL đầy đủ: [`Database/schema.sql`](../Database/schema.sql).
+
+## 1. Sơ đồ phân cấp chức năng (BFD)
+
+Mỗi nút lá ứng với một form hoặc một hành động trên form (checklist 3.1). Theo khung của thầy: 3 nhánh chung (F1, F2, F5) + 2 nhánh riêng (F3, F4).
+
+```
+HabitFlow
+├── F1 Quản trị hệ thống
+│   ├── F1.1 Đăng nhập / đăng xuất / tạo tài khoản ........ frm000_dang_nhap
+│   ├── F1.2 Quản lý tài khoản (Admin) ...................... frm006_ht_tai_khoan
+│   └── F1.3 Hồ sơ, đổi mật khẩu ............................ frm007_ht_ho_so
+├── F2 Quản lý danh mục
+│   ├── F2.1 Danh mục thói quen (tự tạo, tự sắp xếp) ........ frm001_dm_danh_muc_thoi_quen (Master)
+│   └── F2.2 Thói quen (chọn / tạo nhanh danh mục) .......... frm001_dm_danh_muc_thoi_quen (Detail)
+├── F3 Quản lý kế hoạch
+│   ├── F3.1 Lập kế hoạch, cấu hình lịch lặp ................ frm002_nv_lap_ke_hoach
+│   ├── F3.2 Kích hoạt kế hoạch (sinh lịch) ................. frm002 – nút Kích hoạt
+│   ├── F3.3 Cập nhật kế hoạch đang chạy .................... frm002 – nút Cập nhật
+│   └── F3.4 Hoàn tất / hủy kế hoạch ........................ frm002 – nút Hoàn tất, Hủy
+├── F4 Theo dõi thực hiện
+│   ├── F4.1 Ghi nhật ký ngày (có thưởng sớm) ............... frm003_nv_nhat_ky_ngay
+│   ├── F4.2 Tra cứu lịch và lịch sử ........................ frm004_nv_tra_cuu_lich
+│   └── F4.3 Nhắc trước giờ thực hiện ....................... thông báo khay hệ thống (shell)
+└── F5 Báo cáo thống kê
+    ├── F5.1 Dashboard hôm nay .............................. frm005_bc_dashboard – tab Hôm nay
+    ├── F5.2 BC kế hoạch và thực hiện theo tuần/tháng ....... frm005 – tab R1
+    ├── F5.3 BC mức duy trì thói quen ....................... frm005 – tab R2
+    ├── F5.4 BC lượt chưa hoàn thành ........................ frm005 – tab R3
+    └── F5.5 Xuất Excel / PDF ............................... frm005 – nút Xuất
+```
+
+## 2. Use case
+
+| UC | Tên | Tác nhân | Form | Service | Giao dịch phức hợp |
+|----|-----|----------|------|---------|--------------------|
+| UC01 | Đăng nhập, tạo tài khoản | Khách | frm000 | `AuthService` | – |
+| UC02 | Quản lý danh mục và thói quen | Member | frm001 | `CategoryService`, `HabitService` | – |
+| UC03 | Lập và kích hoạt kế hoạch | Member | frm002 | `PlanService.Activate` | **Có**: Plans, PlanHabits, PlanHabitWeekdays, HabitOccurrences |
+| UC04 | Cập nhật kế hoạch đang chạy | Member | frm002 | `PlanService.UpdateActive` | **Có**: sửa PlanHabits, xóa lượt tương lai chưa ghi nhận, sinh lại |
+| UC05 | Lưu nhật ký ngày | Member | frm003 | `JournalService.Save` | **Có**: DailyJournals, JournalEntries, trạng thái + thưởng của HabitOccurrences |
+| UC06 | Tra cứu lịch sử, lọc đa tiêu chí | Member | frm004 | `OccurrenceQueryService` | – |
+| UC07 | Xem dashboard, xuất báo cáo | Member | frm005 | `ReportService`, `IReportExporter` | – |
+| UC08 | Quản trị tài khoản | Admin | frm006 | `AccountService` | – |
+
+## 3. Quy tắc nghiệp vụ (tiền / hậu điều kiện)
+
+| Mã | Tiền điều kiện | Hậu điều kiện / kết quả | Lớp chịu trách nhiệm |
+|----|----------------|--------------------------|----------------------|
+| BR01 Sinh lịch | Kế hoạch có ≥1 thói quen; chu kỳ > 0 và quy được về phút (giờ) hoặc tháng (tháng/năm) nguyên | Các lượt nằm trong [StartDate, EndDate]; mốc tính từ ngày bắt đầu, không cộng dồn (31/01 + 1 tháng → 28/29/02, +2 tháng → 31/03) | `RecurrenceRule` + lớp con |
+| BR02 Chống trùng lịch | Khung giờ `[DueAt, DueAt + Duration)` mới | Chồng ≥1 phút với lượt khác của cùng người dùng → `ScheduleConflictException`; chạm mép (08:00 kết thúc, 08:00 bắt đầu) hợp lệ | `ScheduleConflictDetector` |
+| BR03 Hoàn thành | Mục tiêu > 0, kết quả ≥ 0 | Đạt khi kết quả ≥ mục tiêu | `HabitOccurrence.RecordResult` |
+| BR04 Thưởng sớm | Thời điểm ghi ≤ hết ngày của lượt; không ghi lượt của ngày mai trở đi | +1 điểm nếu đạt trước giờ hẹn trong cùng ngày; ghi bù ≤ 2 ngày, không thưởng; quá 2 ngày → Bỏ lỡ | `HabitOccurrence`, `IClock` |
+| BR05 Streak | Danh sách lượt đã đến hạn của thói quen | Ngày không có lịch không làm đứt chuỗi; lượt đến hạn bị bỏ lỡ mới làm đứt | `StreakCalculator` |
+| BR06 Tỷ lệ | Kỳ báo cáo | Mẫu số = lượt đã đến hạn; 0 lượt → "Chưa có dữ liệu" | `ReportService` |
+| BR07 Lịch sử | Kế hoạch Đang chạy được sửa | Lượt đã ghi nhận và lượt quá khứ giữ nguyên (TargetSnapshot); chỉ lượt tương lai chưa ghi nhận được sinh lại | `Plan.UpdateHabit`, `PlanService` |
+| BR08 Trạng thái | Nháp → Đang chạy → Hoàn tất / Hủy | Chuyển trạng thái khác bị guard chặn (`InvalidStateTransitionException`); hủy kế hoạch xóa lượt tương lai chưa ghi nhận, giữ lịch sử | `Plan` |
+| BR09 Danh mục trước | Người dùng đã có ≥1 danh mục | Thói quen gắn đúng danh mục của mình; không xóa danh mục còn thói quen (CSDL cũng chặn bằng khóa ngoại kép) | `Habit`, `CategoryService` |
+| BR10 Phân quyền | Mọi lời gọi Service mang `UserContext` | Đọc/sửa dữ liệu của người khác → `AuthorizationException`; Admin không đọc nhật ký cá nhân | Guard trong mọi Service |
+| BR11 Nhắc | 0 ≤ độ sớm < chu kỳ | Mỗi lượt nhắc tối đa 1 lần (`ReminderSentAt`) | `ReminderService` |
+
+Giới hạn chống treo UI: kế hoạch ≤ 5 năm; mỗi thói quen ≤ 3.000 lượt/kế hoạch.
+
+## 4. Ma trận phân quyền
+
+| Chức năng | Khách | Member | Admin |
+|-----------|:-----:|:------:|:-----:|
+| Đăng nhập, tạo tài khoản Member | ✔ | – | – |
+| Hồ sơ, đổi mật khẩu của mình | – | ✔ | ✔ |
+| Danh mục, thói quen, kế hoạch, nhật ký, báo cáo | – | ✔ (chỉ dữ liệu của mình) | ✘ |
+| Khóa / mở khóa, đặt lại mật khẩu tài khoản khác | – | ✘ | ✔ |
+
+Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp phụ trên giao diện.
+
+## 5. Mô hình dữ liệu (tóm tắt ERD)
+
+- `Users` 1–n `HabitCategories` 1–n `Habits`; `Users` 1–n `Plans`; `Users` 1–n `DailyJournals`.
+- **n–n có thuộc tính 1:** `Plans` ↔ `Habits` qua `PlanHabits` (mục tiêu, kiểu lặp, giờ bắt đầu, thời lượng, nhắc trước).
+- `PlanHabits` 1–n `PlanHabitWeekdays` (chỉ dùng cho kiểu lặp theo thứ); `PlanHabits` 1–n `HabitOccurrences`.
+- **n–n có thuộc tính 2:** `DailyJournals` ↔ `HabitOccurrences` qua `JournalEntries` (kết quả thực tế, thời điểm ghi). Một lượt có thể được ghi ở nhật ký ngày của nó rồi ghi bù/sửa ở nhật ký ngày sau; bản ghi mới nhất là kết quả hiệu lực, các bản cũ là vết lịch sử.
+- Thuộc tính lịch sử: `HabitOccurrences.TargetSnapshot` (giống `DonGiaBan` trong `ChiTietHoaDon`).
+
+## 6. Form và wireframe (cần bạn duyệt – D1)
+
+Luồng người dùng mới: **Tạo tài khoản → Danh mục → Thói quen → Kế hoạch → Kích hoạt → Nhật ký hằng ngày → Dashboard.**
+
+### Shell chính (không tính vào định mức)
+
+```
+┌ HabitFlow ─────────────────────────────────────────────────────────────┐
+│ Hệ thống  Danh mục  Kế hoạch  Thực hiện  Báo cáo                       │
+├────────────────────────────────────────────────────────────────────────┤
+│                                                                        │
+│   [ form con mở ở vùng này, mỗi lần một form ]                         │
+│                                                                        │
+├────────────────────────────────────────────────────────────────────────┤
+│ Anna (Member) │ Thứ Hai 30/11/2026 │ Sắp đến hạn: Đọc sách 21:00       │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### frm000_dang_nhap (không tính vào định mức)
+
+```
+┌ Đăng nhập ───────────────────────┐
+│ Tên đăng nhập [______________]   │
+│ Mật khẩu      [______________]   │
+│        [ Đăng nhập ]             │
+│  Chưa có tài khoản? Tạo mới      │
+└──────────────────────────────────┘
+```
+Sai mật khẩu 5 lần liên tiếp → khóa tài khoản, cần Admin mở.
+
+### frm001_dm_danh_muc_thoi_quen – Master-Detail (F2)
+
+```
+┌ Danh mục & thói quen ────────────────────────────────────────────────────┐
+│ DANH MỤC                      │ THÓI QUEN TRONG "Sức khỏe"               │
+│ ┌──┬──────────────┬─────┐     │ ┌──────────────┬───────┬────────┬──────┐ │
+│ │# │ Tên          │ Số TQ│    │ │ Tên          │ Đơn vị│ MT m.định│ T.thái│ │
+│ │1 │ Sức khỏe     │  3  │◄    │ │ Chạy bộ      │ phút  │     30 │ Đang │ │
+│ │2 │ Học tập      │  2  │     │ │ Uống nước    │ ly    │      8 │ Đang │ │
+│ └──┴──────────────┴─────┘     │ └──────────────┴───────┴────────┴──────┘ │
+│ [Thêm][Sửa][Xóa][▲][▼]        │ Tên [__________]  Danh mục [Sức khỏe ▼][+]│
+│                               │ Đơn vị [____]  Mục tiêu m.định [____]    │
+│                               │ [Thêm] [Lưu] [Lưu trữ]                   │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+Chưa có danh mục nào → khung thói quen bị khóa, hiện gợi ý "Hãy tạo danh mục trước". Nút **[+]** tạo nhanh danh mục mới ngay khi đang nhập thói quen.
+
+### frm002_nv_lap_ke_hoach – Master-Detail (F3)
+
+```
+┌ Lập kế hoạch ──────────────────────────────────────────────────────────────┐
+│ Kế hoạch: [Tháng 12 ▼] [Mới]     Lọc trạng thái [Tất cả ▼]                 │
+│ Tên [Tháng 12 - rèn luyện ]  Từ [01/12/2026] Đến [31/12/2026]  Trạng thái: Nháp│
+│ Ghi chú [______________________________________]                          │
+│ ┌──────────────┬────────┬──────┬───────────────────────┬──────┬─────┬──────┐ │
+│ │ Thói quen    │Mục tiêu│Đơn vị│ Lịch lặp              │ Giờ  │ Phút│ Nhắc │ │
+│ │ Chạy bộ      │     30 │ phút │ Mỗi 1,5 ngày          │ 06:00│  30 │ 15'  │ │
+│ │ Đọc sách     │     20 │ trang│ T2, T4, T6            │ 21:00│  45 │ 10'  │ │
+│ └──────────────┴────────┴──────┴───────────────────────┴──────┴─────┴──────┘ │
+│ Thói quen [Đọc sách ▼]  Mục tiêu [20]                                     │
+│ Lặp: (•) Mỗi [1,5] [Ngày ▼]  ( ) Theo thứ [T2☑ T3☐ T4☑ T5☐ T6☑ T7☐ CN☐]   │
+│      ( ) Ngày [15] hằng tháng                                            │
+│ Giờ bắt đầu [21:00]  Thời lượng [45] phút  Nhắc trước [10] phút          │
+│ ⚠ Trùng khung giờ với "Học tiếng Anh" 21:00–21:30 Thứ Hai 07/12/2026      │
+│ [Thêm vào KH] [Bỏ khỏi KH]          Xem trước: 47 lượt (01/12 21:00, …)    │
+│ [Lưu nháp] [Kích hoạt] [Cập nhật] [Hoàn tất] [Hủy KH]                       │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+Nút bật/tắt theo trạng thái (Nháp: Lưu nháp, Kích hoạt; Đang chạy: Cập nhật, Hoàn tất, Hủy). Cảnh báo trùng lịch hiện ngay khi đổi giờ/lịch, ô lỗi có dấu đỏ (ErrorProvider); Service vẫn chặn lần nữa khi lưu.
+
+### frm003_nv_nhat_ky_ngay – Master-Detail (F4)
+
+```
+┌ Nhật ký ngày ──────────────────────────────────────────────────────────────┐
+│ Ngày [30/11/2026 ▼] (chỉ hôm nay và 2 ngày trước)                          │
+│ Ghi chú [Hôm nay hơi mệt____________________]                             │
+│ ┌──────┬────────────┬──────────┬────────┬────────┬──────┬───────────┬─────┐ │
+│ │ Giờ  │ Thói quen  │ Danh mục │Mục tiêu│Thực tế │Đơn vị│ Trạng thái│Thưởng│ │
+│ │ 06:00│ Chạy bộ    │ Sức khỏe │     30 │ [ 35 ] │ phút │ Hoàn thành│  +1 │ │
+│ │ 21:00│ Đọc sách   │ Học tập  │     20 │ [ 12 ] │ trang│ Chưa đạt  │     │ │
+│ └──────┴────────────┴──────────┴────────┴────────┴──────┴───────────┴─────┘ │
+│ Hoàn thành 1/2 (50%)   Điểm thưởng hôm nay: 1         [ Lưu nhật ký ]       │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+Tổng % và trạng thái cập nhật ngay khi gõ "Thực tế". Số căn phải; ngày dạng dd/MM/yyyy.
+
+### frm004_nv_tra_cuu_lich (F4)
+
+```
+┌ Tra cứu lịch & lịch sử ────────────────────────────────────────────────────┐
+│ Từ [01/11/2026] Đến [30/11/2026] Danh mục [Tất cả ▼] Thói quen [Tất cả ▼] │
+│ Kế hoạch [Tất cả ▼] Trạng thái [Tất cả ▼]          [ Lọc ] [ Xóa lọc ]     │
+│ ┌──────────┬──────┬───────────┬──────────┬──────────┬───────┬───────┬────────┐ │
+│ │ Ngày     │ Giờ  │ Thói quen │ Danh mục │ Kế hoạch │MT     │Thực tế│Trạng thái│ │
+│ └──────────┴──────┴───────────┴──────────┴──────────┴───────┴───────┴────────┘ │
+│ 124 lượt • Hoàn thành 98 • Bỏ lỡ 20 • Chờ 6 • Tỷ lệ 83,1%                    │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+### frm005_bc_dashboard (F5)
+
+```
+┌ Báo cáo ───────────────────────────────────────────────────────────────────┐
+│ [Hôm nay] [Kế hoạch & thực hiện] [Duy trì thói quen] [Chưa hoàn thành]     │
+├────────────────────────────────────────────────────────────────────────────┤
+│ Hôm nay:  Tổng 60%  ████████░░░░  Điểm thưởng: 2                           │
+│   Sức khỏe 2/3 ███████░░░   Học tập 1/2 █████░░░░░                         │
+│ R1: Kỳ [Tuần ▼] Từ [..] Đến [..] Danh mục [..] KH [..] [Lọc][Xóa lọc]       │
+│     biểu đồ đường tỷ lệ theo tuần + bảng Kỳ | Đến hạn | Hoàn thành | Tỷ lệ  │
+│ R2: biểu đồ cột streak + bảng Thói quen | Streak hiện tại | Dài nhất | Tỷ lệ │
+│ R3: bảng Ngày | Thói quen | Danh mục | Mục tiêu | Thực tế | Còn thiếu        │
+│                                          [ Xuất Excel ] [ Xuất PDF ]         │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+### frm006_ht_tai_khoan (Admin) và frm007_ht_ho_so
+
+```
+┌ Quản lý tài khoản ───────────────────────────┐  ┌ Hồ sơ ──────────────────────┐
+│ ┌────────────┬────────────┬────────┬──────┐  │  │ Họ tên [Anna_________]      │
+│ │ Đăng nhập  │ Họ tên     │ Vai trò│ Khóa │  │  │ Mật khẩu cũ   [______]      │
+│ └────────────┴────────────┴────────┴──────┘  │  │ Mật khẩu mới  [______]      │
+│ [Thêm] [Khóa/Mở khóa] [Đặt lại mật khẩu]      │  │ Nhập lại      [______]      │
+└──────────────────────────────────────────────┘  │ [Lưu]                       │
+                                                  └─────────────────────────────┘
+```
+
+Thông báo nhắc (khay hệ thống): *"Sắp đến giờ: Đọc sách 20 trang lúc 21:00 (còn 10 phút)."*
+
+## 7. Câu hỏi mở cho bạn (D1)
+
+1. Form con mở **trong vùng giữa của shell, mỗi lần một form** (như wireframe) hay mở **cửa sổ riêng**?
+2. Màn hình tạo tài khoản ngay ở form đăng nhập (người dùng tự đăng ký) – giữ hay chỉ Admin tạo tài khoản?
+3. Dashboard "Hôm nay" có hiện luôn trên shell khi vừa đăng nhập không?
