@@ -23,7 +23,8 @@ HabitFlow
 ├── F4 Theo dõi thực hiện
 │   ├── F4.1 Ghi nhật ký ngày (có thưởng sớm) ............... frm003_nv_nhat_ky_ngay
 │   ├── F4.2 Tra cứu lịch và lịch sử ........................ frm004_nv_tra_cuu_lich
-│   └── F4.3 Nhắc trước giờ thực hiện ....................... thông báo khay hệ thống (shell)
+│   ├── F4.3 Nhắc trước giờ thực hiện ....................... thông báo khay hệ thống (shell)
+│   └── F4.4 Lịch biểu dạng thời khóa biểu (tuần / tháng) .... frm008_nv_lich_bieu
 └── F5 Báo cáo thống kê
     ├── F5.1 Dashboard hôm nay .............................. frm005_bc_dashboard – tab Hôm nay
     ├── F5.2 BC kế hoạch và thực hiện theo tuần/tháng ....... frm005 – tab R1
@@ -41,7 +42,7 @@ HabitFlow
 | UC03 | Lập và kích hoạt kế hoạch | Member | frm002 | `PlanService.Activate` | **Có**: Plans, PlanHabits, PlanHabitWeekdays, HabitOccurrences |
 | UC04 | Cập nhật kế hoạch đang chạy | Member | frm002 | `PlanService.UpdateActive` | **Có**: sửa PlanHabits, xóa lượt tương lai chưa ghi nhận, sinh lại |
 | UC05 | Lưu nhật ký ngày | Member | frm003 | `JournalService.Save` | **Có**: DailyJournals, JournalEntries, trạng thái + thưởng của HabitOccurrences |
-| UC06 | Tra cứu lịch sử, lọc đa tiêu chí | Member | frm004 | `OccurrenceQueryService` | – |
+| UC06 | Tra cứu lịch sử (lọc đa tiêu chí) và xem lịch biểu tuần/tháng | Member | frm004, frm008 | `OccurrenceQueryService` | – |
 | UC07 | Xem dashboard, xuất báo cáo | Member | frm005 | `ReportService`, `IReportExporter` | – |
 | UC08 | Quản trị tài khoản | Admin | frm006 | `AccountService` | – |
 
@@ -155,18 +156,19 @@ Nút bật/tắt theo trạng thái (Nháp: Lưu nháp, Kích hoạt; Đang ch�
 ### frm003_nv_nhat_ky_ngay – Master-Detail (F4)
 
 ```
-┌ Nhật ký ngày ──────────────────────────────────────────────────────────────┐
-│ Ngày [30/11/2026 ▼] (chỉ hôm nay và 2 ngày trước)                          │
-│ Ghi chú [Hôm nay hơi mệt____________________]                             │
-│ ┌──────┬────────────┬──────────┬────────┬────────┬──────┬───────────┬─────┐ │
-│ │ Giờ  │ Thói quen  │ Danh mục │Mục tiêu│Thực tế │Đơn vị│ Trạng thái│Thưởng│ │
-│ │ 06:00│ Chạy bộ    │ Sức khỏe │     30 │ [ 35 ] │ phút │ Hoàn thành│  +1 │ │
-│ │ 21:00│ Đọc sách   │ Học tập  │     20 │ [ 12 ] │ trang│ Chưa đạt  │     │ │
-│ └──────┴────────────┴──────────┴────────┴────────┴──────┴───────────┴─────┘ │
-│ Hoàn thành 1/2 (50%)   Điểm thưởng hôm nay: 1         [ Lưu nhật ký ]       │
-└────────────────────────────────────────────────────────────────────────────┘
+┌ Nhật ký ngày ──────────────────────────────────────────────────────────────────┐
+│ NHẬT KÝ           │ Nhật ký 30/11/2026 (hôm nay – được ghi)                    │
+│ ┌──────────┬────┐ │ Ghi chú [Hôm nay hơi mệt__________________]                 │
+│ │ Ngày     │ %  │ │ ┌──────────┬──────┬───────────┬────────┬────────┬──────────┬─────┐ │
+│ │30/11/2026│ 50 │◄│ │ Ngày lượt│ Giờ  │ Thói quen │Mục tiêu│Thực tế │Trạng thái│Thưởng│ │
+│ │29/11/2026│100 │ │ │30/11/2026│ 06:00│ Chạy bộ   │  30 phút│ [ 35 ]│Hoàn thành│  +1 │ │
+│ │28/11/2026│ 67 │ │ │30/11/2026│ 21:00│ Đọc sách  │20 trang│ [ 12 ] │ Chưa đạt │     │ │
+│ └──────────┴────┘ │ │29/11 ghi bù│21:00│ Đọc sách │20 trang│ [ 20 ] │Hoàn thành│     │ │
+│                   │ └──────────┴──────┴───────────┴────────┴────────┴──────────┴─────┘ │
+│                   │ Hoàn thành 2/3 (66,7%)  Thưởng: 1          [ Lưu nhật ký ]   │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
-Tổng % và trạng thái cập nhật ngay khi gõ "Thực tế". Số căn phải; ngày dạng dd/MM/yyyy.
+Bên trái là danh sách nhật ký (Master); chọn một ngày thì bên phải tự nạp các dòng (Detail). Chỉ **nhật ký hôm nay** được ghi; nó gồm các lượt của hôm nay và các lượt **chưa đạt của 2 ngày trước** (dòng "ghi bù", không có thưởng). Nhật ký các ngày trước chỉ để xem lại. Vì một lượt có thể được ghi ở nhật ký ngày của nó rồi ghi bù ở nhật ký hôm sau, `JournalEntries` là liên kết n–n thật. Tổng % và trạng thái cập nhật ngay khi gõ "Thực tế".
 
 ### frm004_nv_tra_cuu_lich (F4)
 
@@ -180,6 +182,45 @@ Tổng % và trạng thái cập nhật ngay khi gõ "Thực tế". Số căn ph
 │ 124 lượt • Hoàn thành 98 • Bỏ lỡ 20 • Chờ 6 • Tỷ lệ 83,1%                    │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
+
+### frm008_nv_lich_bieu – thời khóa biểu tuần / tháng (F4.4)
+
+Theo hai ảnh mẫu `teams/week.png`, `teams/month.png`. Chọn chế độ ở trên cùng: **[Tuần] [Tháng]**; lọc nhanh theo danh mục.
+
+```
+Chế độ TUẦN
+┌──────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┐
+│ ‹ W49-2026 › │ Thứ hai    │ Thứ ba     │ Thứ tư     │ Thứ năm    │ Thứ sáu    │ Thứ bảy    │ Chủ nhật   │
+│ [Hôm nay]    │ 30.11.2026 │ 01.12.2026 │ 02.12.2026 │ 03.12.2026 │ 04.12.2026 │ 05.12.2026 │ 06.12.2026 │
+├──────────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ 06:00        │▌Chạy bộ    │            │▌Chạy bộ    │            │▌Chạy bộ    │            │            │
+│              │▌06:00–06:30│            │▌18:00–18:30│            │▌06:00–06:30│            │            │
+│ 07:00        │▌✔ 35/30 phút│           │            │            │            │            │            │
+│   …          │            │            │            │            │            │            │            │
+│ 21:00 ───────│▌Đọc sách ──┼── (vạch đỏ = giờ hiện tại)                                               │
+│              │▌21:00–21:45│            │▌Đọc sách   │            │▌Đọc sách   │            │            │
+└──────────────┴────────────┴────────────┴────────────┴────────────┴────────────┴────────────┴────────────┘
+```
+- Trục giờ 00:00–24:00, cuộn dọc; mặc định cuộn tới khung giờ sớm nhất có lượt trong tuần.
+- Mỗi khối: vạch màu bên trái theo **màu danh mục**; dòng 1 tên thói quen; dòng 2 khung giờ; dòng 3 kết quả/trạng thái (✔ Hoàn thành, ✘ Bỏ lỡ, ◷ Chờ) và kế hoạch.
+- Nhờ BR02 (chống trùng lịch), các khối không bao giờ chồng lên nhau.
+- Rê chuột: hiện đầy đủ thông tin. Nhấp đúp vào khối của hôm nay hoặc 2 ngày trước: mở nhật ký hôm nay để ghi.
+
+```
+Chế độ THÁNG
+┌──────────── Tháng 12, 2026 ─────────────┐┌──────────── Thông tin chi tiết – 02/12/2026 ────────────┐
+│ (‹)                                (›)  ││ 06:00   Chạy bộ – Sức khỏe                              │
+│  T2   T3   T4   T5   T6   T7   CN       ││  │      Kế hoạch: Tháng 12 – rèn luyện                   │
+│  30    1    2    3    4    5    6       ││ 06:30   Mục tiêu: 30 phút   Thực tế: 35   ✔ Hoàn thành  │
+│  ●    ●   ●●    ●   ●●                  ││                                                         │
+│   7    8    9   10   11   12   13       ││ 21:00   Đọc sách – Học tập                              │
+│  ●●        ●●        ●●                 ││  │      Mục tiêu: 20 trang  Thực tế: –   ◷ Chờ          │
+│  …                                       ││ 21:45                                                   │
+└─────────────────────────────────────────┘└─────────────────────────────────────────────────────────┘
+```
+- Ngày ngoài tháng hiện mờ; hôm nay khoanh tròn đỏ.
+- Mỗi ngày có tối đa 3 chấm theo trạng thái các lượt: xanh lá = đã hoàn thành, đỏ = bỏ lỡ, vàng = còn chờ/sắp tới (nhiều lượt thì gộp theo trạng thái).
+- Bấm một ngày: khung phải liệt kê các lượt của ngày đó theo giờ, giống ảnh mẫu.
 
 ### frm005_bc_dashboard (F5)
 
