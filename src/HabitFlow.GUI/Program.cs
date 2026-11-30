@@ -1,7 +1,8 @@
 using System.Globalization;
 using HabitFlow.BLL;
 using HabitFlow.Domain;
-using HabitFlow.GUI.Forms;
+using HabitFlow.GUI.Design;
+using HabitFlow.GUI.Pages;
 
 namespace HabitFlow.GUI;
 
@@ -11,10 +12,14 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+        Theme.Initialize();
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Text.Vietnamese;
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ShowUnexpected(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ShowUnexpected(e.ExceptionObject as Exception);
+        // Mọi đoạn code sau await (lưu, xuất tệp…) quay về luồng giao diện, kể cả ở màn đăng nhập mở trước Application.Run.
+        // Phải đặt sau SetUnhandledExceptionMode vì context này tạo một control ẩn.
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
         AppServices services;
         try

@@ -12,6 +12,8 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Giao diện dựng hoàn toàn bằng code (không qua Designer) nên không cần cấu hình tuần tự hóa thuộc tính cho Designer. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
