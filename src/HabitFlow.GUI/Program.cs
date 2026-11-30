@@ -1,16 +1,52 @@
+using System.Globalization;
+using HabitFlow.BLL;
+using HabitFlow.Domain;
+using HabitFlow.GUI.Forms;
+
 namespace HabitFlow.GUI;
 
 static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
     static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = Text.Vietnamese;
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ShowUnexpected(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ShowUnexpected(e.ExceptionObject as Exception);
+
+        AppServices services;
+        try
+        {
+            services = new AppServices(AppSettings.Load(AppContext.BaseDirectory));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Không khởi động được cơ sở dữ liệu.\n\n{ex.Message}", "HabitFlow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        // Đăng xuất quay lại màn đăng nhập; đóng màn đăng nhập thì thoát.
+        while (true)
+        {
+            UserSession? session;
+            using (var login = new frm000_dang_nhap(services))
+            {
+                if (login.ShowDialog() != DialogResult.OK || login.Session is null)
+                    return;
+                session = login.Session;
+            }
+            using var shell = new frmMain(services, session);
+            Application.Run(shell);
+            if (!shell.LoggedOut)
+                return;
+        }
+    }
+
+    private static void ShowUnexpected(Exception? ex)
+    {
+        var message = ex is HabitFlowException ? ex.Message : "Đã xảy ra lỗi ngoài dự kiến. Thao tác chưa được lưu.\n\nChi tiết: " + ex?.Message;
+        MessageBox.Show(message, "HabitFlow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
 }
