@@ -130,7 +130,7 @@ public sealed class frm002_thoi_quen : Page
         menu.Items.Add(new ToolStripSeparator());
         MenuRenderer.Item(menu, item.Habit.IsArchived ? "Bỏ lưu trữ" : "Lưu trữ", () => Later(() => Archive(item)), Icons.Archive);
         MenuRenderer.Item(menu, "Xóa", () => Later(() => Delete(item)), Icons.Delete, danger: true);
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(card, point);
     }
 

@@ -311,7 +311,8 @@ public sealed class SelectField : Field
     {
         Frame.Focus();
         var menu = MenuRenderer.Menu();
-        menu.ShowImageMargin = _items.Any(i => i.Dot != null);
+        var dots = _items.Any(i => i.Dot != null);
+        menu.ShowImageMargin = false;
         foreach (var item in _items)
         {
             var choice = item;
@@ -320,7 +321,7 @@ public sealed class SelectField : Field
                 Padding = new Padding(Theme.S(2), Theme.S(5), Theme.S(2), Theme.S(5)),
                 AccessibleDescription = choice == Selected ? MenuRenderer.Current : null,
                 Font = choice == Selected ? Theme.BodyStrong : Theme.Body,
-                Image = choice.Dot is { } c ? Draw.Dot(c) : null,
+                Tag = dots ? new MenuRenderer.DotMark(choice.Dot) : null, // chấm màu vẽ trực tiếp, sắc nét, nằm trong vùng tô
                 AutoSize = false,
                 Width = Math.Max(Width, Theme.S(160)),
                 Height = Theme.S(32),
@@ -329,7 +330,7 @@ public sealed class SelectField : Field
             menu.Items.Add(entry);
         }
         menu.MinimumSize = new Size(Width, 0);
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(Frame, new Point(0, Frame.Height + Theme.S(4)));
     }
 
@@ -400,7 +401,7 @@ public sealed class DateField : Field
             Value = DateOnly.FromDateTime(e.Start);
             drop.Close();
         };
-        drop.Closed += (_, _) => BeginInvoke(drop.Dispose);
+        drop.Closed += (_, _) => MenuRenderer.DisposeLater(this, drop);
         drop.Show(Frame, new Point(0, Frame.Height + Theme.S(4)));
     }
 

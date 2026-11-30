@@ -166,6 +166,15 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
 
     private MenuRenderer() : base(new Palette()) => RoundedEdges = true;
 
+    /// <summary>Hủy menu sau khi sự kiện đóng chạy xong; nếu control chủ đã bị đóng (hộp thoại tắt khi menu đang mở) thì hủy ngay.</summary>
+    public static void DisposeLater(Control owner, IDisposable menu)
+    {
+        if (owner is { IsDisposed: false, IsHandleCreated: true })
+            owner.BeginInvoke(menu.Dispose);
+        else
+            menu.Dispose();
+    }
+
     public static ContextMenuStrip Menu()
     {
         var menu = new ContextMenuStrip { Renderer = Instance, Font = Theme.Body, ShowImageMargin = true, Padding = new Padding(Theme.S(4)), DropShadowEnabled = true };
@@ -197,8 +206,27 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
 
+    /// <summary>Mục có chấm màu (ô chọn danh mục); Color = null: chừa chỗ để chữ thẳng hàng.</summary>
+    public sealed record DotMark(Color? Color);
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
+        if (e.Item.Tag is DotMark mark)
+        {
+            var g = e.Graphics;
+            var bounds = new Rectangle(Point.Empty, e.Item.Size);
+            var x = Theme.S(16);
+            if (mark.Color is { } color)
+            {
+                Draw.Smooth(g);
+                var s = Theme.S(10f);
+                using var brush = new SolidBrush(color);
+                g.FillEllipse(brush, x, (bounds.Height - s) / 2f, s, s);
+            }
+            Draw.Text(g, e.Text, e.TextFont ?? Theme.Body, Theme.Text,
+                new Rectangle(x + Theme.S(20), 0, bounds.Width - x - Theme.S(28), bounds.Height));
+            return;
+        }
         e.TextColor = e.Item.Enabled ? (e.Item.ForeColor == Theme.Danger ? Theme.Danger : Theme.Text) : Theme.Muted;
         base.OnRenderItemText(e);
     }

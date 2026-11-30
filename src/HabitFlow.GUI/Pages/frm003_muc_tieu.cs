@@ -101,7 +101,7 @@ public sealed class frm003_muc_tieu : Page
             menu.Items.Add(new ToolStripSeparator());
             MenuRenderer.Item(menu, "Hủy mục tiêu", () => Later(() => Change(plan, "cancel")), Icons.Close, danger: true);
         }
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(card, point);
     }
 

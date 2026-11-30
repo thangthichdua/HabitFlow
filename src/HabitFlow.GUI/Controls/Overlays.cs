@@ -357,7 +357,7 @@ public static class Popover
         drop.Items.Add(new ToolStripControlHost(host) { Padding = Padding.Empty, Margin = Padding.Empty, AutoSize = false, Size = host.Size });
         drop.AutoSize = false;
         drop.Size = new Size(host.Width + Theme.S(4), host.Height + Theme.S(4)); // viền + đổ bóng của ToolStripDropDown
-        drop.Closed += (_, _) => anchor.BeginInvoke(drop.Dispose);
+        drop.Closed += (_, _) => MenuRenderer.DisposeLater(anchor, drop);
         drop.Show(anchor, new Point(area.X, area.Bottom + Theme.S(4)));
         return drop;
     }
