@@ -83,7 +83,7 @@ Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp ph�
 - **n–n có thuộc tính 2:** `DailyJournals` ↔ `HabitOccurrences` qua `JournalEntries` (kết quả thực tế, thời điểm ghi). Một lượt có thể được ghi ở nhật ký ngày của nó rồi ghi bù/sửa ở nhật ký ngày sau; bản ghi mới nhất là kết quả hiệu lực, các bản cũ là vết lịch sử.
 - Thuộc tính lịch sử: `HabitOccurrences.TargetSnapshot` (giống `DonGiaBan` trong `ChiTietHoaDon`).
 
-## 6. Form và wireframe (cần bạn duyệt – D1)
+## 6. Form và wireframe (đã duyệt D1)
 
 Luồng người dùng mới: **Tạo tài khoản → Danh mục → Thói quen → Kế hoạch → Kích hoạt → Nhật ký hằng ngày → Dashboard.**
 
@@ -252,8 +252,9 @@ Chế độ THÁNG
 
 Thông báo nhắc (khay hệ thống): *"Sắp đến giờ: Đọc sách 20 trang lúc 21:00 (còn 10 phút)."*
 
-## 7. Câu hỏi mở cho bạn (D1)
+## 7. Quyết định D1 (đã duyệt 30/11/2026)
 
-1. Form con mở **trong vùng giữa của shell, mỗi lần một form** (như wireframe) hay mở **cửa sổ riêng**?
-2. Màn hình tạo tài khoản ngay ở form đăng nhập (người dùng tự đăng ký) – giữ hay chỉ Admin tạo tài khoản?
-3. Dashboard "Hôm nay" có hiện luôn trên shell khi vừa đăng nhập không?
+1. Form con mở **trong vùng giữa của shell, mỗi lần một form**, đúng như wireframe.
+2. **Người dùng tự đăng ký** ngay ở form đăng nhập (vai trò Member). Admin vẫn có thể tạo tài khoản trong frm007.
+3. Dashboard **"Hôm nay" hiện ngay** trên shell sau khi đăng nhập.
+4. Bổ sung frm008: lịch biểu dạng tuần và tháng (như mẫu `teams/week.png`, `teams/month.png`).
