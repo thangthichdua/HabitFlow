@@ -46,6 +46,7 @@ public sealed class HabitOccurrence
     {
         if (actual < 0)
             throw new ValidationException(nameof(ActualValue), "Kết quả thực tế không được âm.");
+        Quantity.EnsureWithinMax(actual, nameof(ActualValue), "Kết quả thực tế");
         if (DueDate > DateOnly.FromDateTime(now))
             throw new BusinessRuleException("BR04", "Chưa đến ngày của lượt này, không thể ghi nhận trước.");
         if (Status == OccurrenceStatus.Missed || IsCatchUpExpired(now))

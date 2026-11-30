@@ -74,6 +74,7 @@ public sealed partial class Habit
     {
         if (defaultTarget <= 0)
             throw new ValidationException(nameof(DefaultTarget), "Mục tiêu mặc định phải lớn hơn 0.");
+        Quantity.EnsureWithinMax(defaultTarget, nameof(DefaultTarget), "Mục tiêu mặc định");
         return (Text.Required(name, nameof(Name), "Tên thói quen", 100),
             Text.Required(unit, nameof(Unit), "Đơn vị", 20),
             defaultTarget);

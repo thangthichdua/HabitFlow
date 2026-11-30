@@ -36,6 +36,7 @@ public sealed class PlanHabit
     {
         if (targetValue <= 0)
             throw new ValidationException(nameof(TargetValue), "Mục tiêu phải lớn hơn 0.");
+        Quantity.EnsureWithinMax(targetValue, nameof(TargetValue), "Mục tiêu mỗi lượt");
         if (durationMinutes is < 1 or > 1440)
             throw new ValidationException(nameof(DurationMinutes), "Thời lượng phải từ 1 đến 1440 phút.");
         if (durationMinutes > rule.MinimumGapMinutes)
