@@ -14,17 +14,17 @@ public sealed class KpiTile : PaintedControl
     private Color _color = Theme.Primary;
     private float _ring = -1, _ringShown;
 
-    public KpiTile() => Height = Theme.S(118);
+    public KpiTile() => Height = Theme.S(130);
+
+    /// <summary>Khóa nhớ giá trị vòng tiến độ giữa các lần nạp lại (null = không chạy chuyển động).</summary>
+    public string? MemoryKey { get; set; }
 
     public void Set(string label, string value, string caption, string glyph, Color color, bool emoji = false, float ring = -1)
     {
         (_label, _value, _caption, _glyph, _color, _emoji) = (label, value, caption, glyph, color, emoji);
         _ring = ring;
         if (ring >= 0)
-        {
-            var from = _ringShown;
-            Animator.Run(this, "ring", 700, t => { _ringShown = from + (float)((ring - from) * t); Invalidate(); });
-        }
+            Animator.Value(this, MemoryKey, ring, v => { _ringShown = v; Invalidate(); });
         Invalidate();
     }
 

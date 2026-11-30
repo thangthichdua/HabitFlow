@@ -10,14 +10,14 @@ public sealed class GoalRow : PaintedControl
 {
     private readonly GoalProgress _goal;
     private readonly DateOnly _today;
-    private float _grow;
+    private float _shown;
 
     public GoalRow(GoalProgress goal, DateOnly today)
     {
         (_goal, _today) = (goal, today);
         Height = Theme.S(62);
         Cursor = Cursors.Hand;
-        Animator.Run(this, "grow", 700, t => { _grow = (float)t; Invalidate(); });
+        Animator.Value(this, $"goal.{goal.Plan.Id}", (float)(goal.Percent / 100m), v => { _shown = v; Invalidate(); });
     }
 
     public GoalProgress Goal => _goal;
@@ -40,7 +40,7 @@ public sealed class GoalRow : PaintedControl
         Draw.Text(g, Format.Percent(_goal.Percent), Theme.BodyStrong, Theme.Text, new Rectangle(x, Theme.S(7), w, Theme.S(20)), Draw.Right);
         Draw.Text(g, $"{Format.Deadline(plan.StartDate, plan.EndDate, _today)} · {_goal.Stats.Done}/{_goal.Total} lượt", Theme.Caption, Theme.Muted,
             new Rectangle(x, Theme.S(26), w, Theme.S(16)));
-        ProgressLine.PaintBar(g, new RectangleF(x, Theme.S(46), w, Theme.S(6)), (float)(_goal.Percent / 100m) * _grow, Theme.Primary);
+        ProgressLine.PaintBar(g, new RectangleF(x, Theme.S(46), w, Theme.S(6)), _shown, Theme.Primary);
     }
 }
 

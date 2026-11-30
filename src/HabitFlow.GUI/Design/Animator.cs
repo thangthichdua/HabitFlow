@@ -26,6 +26,33 @@ public static class Animator
         Clock.Start();
     }
 
+    private static readonly Dictionary<string, float> Memory = [];
+
+    /// <summary>
+    /// Chỉ số trên báo cáo: lần đầu hiển thị thì đặt thẳng giá trị (không chạy từ 0); các lần sau chạy ngắn
+    /// từ giá trị đang hiển thị trước đó (nhớ theo khóa, vì trang được dựng lại khi nạp dữ liệu) sang giá trị mới.
+    /// </summary>
+    public static void Value(Control owner, string? key, float target, Action<float> set, double durationMs = 450)
+    {
+        if (key is null || !Memory.TryGetValue(key, out var from) || Math.Abs(from - target) < 0.001f)
+        {
+            if (key != null)
+                Memory[key] = target;
+            set(target);
+            return;
+        }
+        Memory[key] = target;
+        Run(owner, "value", durationMs, t => set(from + (float)((target - from) * t)));
+    }
+
+    /// <summary>Giá trị đã hiển thị lần trước của một khóa (null nếu chưa từng hiển thị) và ghi nhớ giá trị mới.</summary>
+    public static float? Swap(string key, float target)
+    {
+        float? previous = Memory.TryGetValue(key, out var v) ? v : null;
+        Memory[key] = target;
+        return previous;
+    }
+
     /// <summary>Hàm làm mượt "ease-out cubic": nhanh lúc đầu, chậm dần cuối.</summary>
     public static double EaseOut(double t) => 1 - Math.Pow(1 - Math.Clamp(t, 0, 1), 3);
 

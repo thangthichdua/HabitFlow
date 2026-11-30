@@ -208,7 +208,8 @@ public class ModalForm : Form
         Body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface, Padding = new Padding(Theme.S(24), Theme.S(4), Theme.S(24), Theme.S(8)) };
         Content = new Stack { BackColor = Theme.Surface, Gap = Theme.S(4), Location = new Point(Theme.S(24), Theme.S(4)) };
         Body.Controls.Add(Content);
-        Body.Resize += (_, _) => Content.Width = Body.ClientSize.Width - Theme.S(48);
+        // Chừa sẵn bề rộng thanh cuộn: nội dung không giãn/co và không bị thanh cuộn che khi phần dưới hiện/ẩn.
+        Body.Resize += (_, _) => Content.Width = Body.Width - Theme.S(48) - SystemInformation.VerticalScrollBarWidth;
         Controls.AddRange([Body, footerBar, _header]);
     }
 
@@ -354,6 +355,8 @@ public static class Popover
         host.Controls.Add(content);
         var drop = new ToolStripDropDown { Padding = Padding.Empty, DropShadowEnabled = true, BackColor = Theme.Surface };
         drop.Items.Add(new ToolStripControlHost(host) { Padding = Padding.Empty, Margin = Padding.Empty, AutoSize = false, Size = host.Size });
+        drop.AutoSize = false;
+        drop.Size = new Size(host.Width + Theme.S(4), host.Height + Theme.S(4)); // viền + đổ bóng của ToolStripDropDown
         drop.Closed += (_, _) => anchor.BeginInvoke(drop.Dispose);
         drop.Show(anchor, new Point(area.X, area.Bottom + Theme.S(4)));
         return drop;
