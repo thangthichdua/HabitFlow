@@ -3,6 +3,7 @@ using HabitFlow.BLL;
 using HabitFlow.DAL;
 using HabitFlow.Domain;
 using HabitFlow.GUI.Export;
+using HabitFlow.GUI.State;
 
 namespace HabitFlow.GUI;
 
@@ -32,6 +33,7 @@ public sealed class AppServices
 {
     public AppSettings Settings { get; }
     public AuthService Auth { get; }
+    public RememberedLogin RememberedLogin { get; }
     public AccountService Accounts { get; }
     public CategoryService Categories { get; }
     public HabitService Habits { get; }
@@ -65,6 +67,7 @@ public sealed class AppServices
         }
 
         Auth = new AuthService(work, hasher, Clock);
+        RememberedLogin = new RememberedLogin(Auth, settings.DatabasePath);
         Accounts = new AccountService(work, hasher, Clock);
         Categories = new CategoryService(work);
         Habits = new HabitService(work, Clock);

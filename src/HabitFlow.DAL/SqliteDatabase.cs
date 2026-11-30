@@ -54,7 +54,7 @@ public sealed class SqliteDatabase
         return true;
     }
 
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 4;
 
     /// <summary>Nâng cấp tệp CSDL tạo bởi phiên bản cũ: thêm cột, giữ nguyên dữ liệu (một transaction).</summary>
     private static void Migrate(SqliteConnection connection)
@@ -70,6 +70,10 @@ public sealed class SqliteDatabase
             connection.Execute("ALTER TABLE Habits ADD COLUMN Description TEXT CHECK (Description IS NULL OR length(Description) <= 200)", transaction: transaction);
         if (!Has("Plans", "Priority"))
             connection.Execute("ALTER TABLE Plans ADD COLUMN Priority TEXT NOT NULL DEFAULT 'Medium' CHECK (Priority IN ('Low', 'Medium', 'High'))", transaction: transaction);
+        if (!Has("PlanHabits", "ScheduleStartDate"))
+            connection.Execute("ALTER TABLE PlanHabits ADD COLUMN ScheduleStartDate TEXT", transaction: transaction);
+        if (!Has("Users", "RememberTokenHash"))
+            connection.Execute("ALTER TABLE Users ADD COLUMN RememberTokenHash TEXT", transaction: transaction);
         connection.Execute($"PRAGMA user_version = {SchemaVersion}", transaction: transaction);
         transaction.Commit();
     }

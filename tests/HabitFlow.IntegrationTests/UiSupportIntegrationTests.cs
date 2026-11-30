@@ -107,6 +107,69 @@ public class UiSupportIntegrationTests
     }
 
     [Fact]
+    public void HabitStartDate_RoundTripsAndAnchorsPreviewActivationAndEdits()
+    {
+        using var db = new TestDatabase();
+        var user = db.Session("anna");
+        var habits = new HabitService(db.Work, db.Clock);
+        var categoryId = habits.List(user).First().CategoryId;
+        var habit = habits.Create(user, categoryId, "Tập thăng bằng", "phút", 5);
+        var plans = db.Plans();
+        var first = Nov30.AddDays(2);
+        var last = Nov30.AddDays(8);
+        var input = new PlanHabitInput(habit.Id, 5, new RecurrenceSpec(IntervalRecurrence.KindKey, 2, IntervalUnit.Day),
+            new TimeOnly(14, 37), 5, null, first);
+        var draft = new PlanInput(null, "Thử ngày bắt đầu", Nov30.AddDays(1), last, null, [input]);
+        var id = plans.SaveDraft(user, draft);
+        var saved = PlanService.ToInput(plans.Get(user, id));
+        Assert.Equal(first, Assert.Single(saved.Habits).ScheduleStartDate);
+        var dates = new[] { first, first.AddDays(2), first.AddDays(4), last };
+        Assert.Equal(dates, plans.Preview(user, saved).FirstOccurrences.Select(DateOnly.FromDateTime));
+        plans.Activate(user, id);
+        IReadOnlyList<OccurrenceRecord> Rows() => db.Reports.Search(user, new OccurrenceFilter(PlanId: id)).Rows;
+        Assert.Equal(dates, Rows().Select(r => r.Occurrence.DueDate));
+
+        db.Clock.Now = first.AddDays(1).ToDateTime(new TimeOnly(12, 0));
+        var pastId = Rows()[0].Occurrence.Id;
+        var revised = first.AddDays(3);
+        plans.ScheduleHabit(user, id, input with { ScheduleStartDate = revised });
+        Assert.Equal(new[] { first, revised, revised.AddDays(2) }, Rows().Select(r => r.Occurrence.DueDate));
+        Assert.Equal(pastId, Rows()[0].Occurrence.Id);
+        foreach (var invalid in new[] { draft.StartDate.AddDays(-1), last.AddDays(1) })
+        {
+            var ex = Assert.Throws<ValidationException>(() => plans.ScheduleHabit(user, id, input with { ScheduleStartDate = invalid }));
+            Assert.Equal(nameof(PlanHabit.ScheduleStartDate), ex.Field);
+        }
+        Assert.Equal(revised, Assert.Single(plans.Get(user, id).Habits).ScheduleStartDate);
+    }
+
+    [Fact]
+    public void RememberedLogin_UsesFreshAccountDataAndRevokesOnLogoutPasswordChangeOrLock()
+    {
+        using var db = new TestDatabase();
+        var auth = db.Auth;
+        var user = auth.Login("anna", DemoDataSeeder.AnnaPassword, true, out var token);
+        Assert.NotNull(token);
+        auth.UpdateProfile(user, "Tên đã sửa");
+        Assert.Equal("Tên đã sửa", auth.RestoreLogin(token)!.FullName);
+        Assert.Null(auth.RestoreLogin(new byte[32]));
+        auth.ForgetLogin(token);
+        Assert.Null(auth.RestoreLogin(token));
+        auth.Login("anna", DemoDataSeeder.AnnaPassword, false, out var absent);
+        Assert.Null(absent);
+        auth.Login("anna", DemoDataSeeder.AnnaPassword, true, out token);
+        auth.ChangePassword(user, DemoDataSeeder.AnnaPassword, "ThayDoi@123", "ThayDoi@123");
+        Assert.Null(auth.RestoreLogin(token!));
+        auth.Login("anna", "ThayDoi@123", true, out token);
+        var accounts = new AccountService(db.Work, db.Hasher, db.Clock);
+        var admin = db.Session("admin");
+        accounts.SetLocked(admin, user.UserId, true);
+        Assert.Null(auth.RestoreLogin(token!));
+        accounts.SetLocked(admin, user.UserId, false);
+        Assert.Null(auth.RestoreLogin(token!));
+    }
+
+    [Fact]
     public void IT13_OldDatabaseFile_IsUpgradedInPlace_KeepingRows()
     {
         var path = Path.Combine(Path.GetTempPath(), "habitflow-tests", $"{Guid.NewGuid():N}.db");
@@ -121,6 +184,8 @@ public class UiSupportIntegrationTests
                     CREATE TABLE Users (UserId INTEGER PRIMARY KEY);
                     CREATE TABLE Habits (HabitId INTEGER PRIMARY KEY, Name TEXT NOT NULL);
                     CREATE TABLE Plans (PlanId INTEGER PRIMARY KEY, Name TEXT NOT NULL);
+                    CREATE TABLE PlanHabits (PlanHabitId INTEGER PRIMARY KEY);
+                    INSERT INTO PlanHabits DEFAULT VALUES;
                     INSERT INTO Habits (Name) VALUES ('Chạy bộ');
                     INSERT INTO Plans (Name) VALUES ('Cũ');
                     """);
@@ -134,6 +199,7 @@ public class UiSupportIntegrationTests
             Assert.Equal(SqliteDatabase.SchemaVersion, connection.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal("star", connection.ExecuteScalar<string>("SELECT Icon FROM Habits WHERE Name = 'Chạy bộ'"));
             Assert.Equal("Medium", connection.ExecuteScalar<string>("SELECT Priority FROM Plans"));
+            Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM PlanHabits WHERE ScheduleStartDate IS NULL"));
         }
         finally
         {

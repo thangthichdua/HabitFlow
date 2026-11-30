@@ -17,9 +17,10 @@ public sealed class frmMain : Form
     private readonly Sidebar _sidebar = new();
     private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg };
     private readonly Dictionary<string, Page> _pages = [];
-    private readonly NotifyIcon _tray = new() { Icon = SystemIcons.Information, Text = "HabitFlow" };
+    private readonly NotifyIcon _tray = new() { Icon = Brand.Icon, Text = "HabitFlow" };
     private readonly System.Windows.Forms.Timer _reminders = new();
     private Page? _current;
+    private string _settingsSection = "profile";
 
     public frmMain(AppServices services, UserSession session)
     {
@@ -27,6 +28,10 @@ public sealed class frmMain : Form
         Session = session;
         Prefs = UserPreferences.Load(services.Settings.DatabasePath, session.Username);
         Theme.UseAccent(Prefs.Accent);
+        Theme.UseColorMode(Prefs.ColorMode);
+        _sidebar.BackColor = Theme.Sidebar;
+        _content.BackColor = Theme.Bg;
+        ForeColor = Theme.Text;
 
         Text = "HabitFlow";
         Font = Theme.Body;
@@ -36,7 +41,7 @@ public sealed class frmMain : Form
         MinimumSize = new Size(Theme.S(1180), Theme.S(700));
         WindowState = FormWindowState.Maximized;
         KeyPreview = true;
-        Icon = SystemIcons.Application;
+        Icon = Brand.Icon;
 
         _sidebar.SetItems(session.IsAdmin
             ?
@@ -104,7 +109,7 @@ public sealed class frmMain : Form
                 "goals" => new frm003_muc_tieu(_services, this),
                 "calendar" => new frm004_lich(_services, this),
                 "stats" => new frm005_thong_ke(_services, this),
-                "settings" => new frm006_cai_dat(_services, this),
+                "settings" => new frm006_cai_dat(_services, this, _settingsSection),
                 "accounts" => new frm007_tai_khoan(_services, this),
                 _ => new frm001_tong_quan(_services, this),
             };
@@ -145,6 +150,8 @@ public sealed class frmMain : Form
     {
         Theme.UseAccent(key);
         var current = _sidebar.SelectedKey;
+        if (_pages.GetValueOrDefault("settings") is frm006_cai_dat settings)
+            _settingsSection = settings.Section;
         foreach (var page in _pages.Values)
             page.Dispose();
         _pages.Clear();
@@ -195,6 +202,7 @@ public sealed class frmMain : Form
 
     private void Logout()
     {
+        if (!new Guard(this).Run(_services.RememberedLogin.Forget)) return;
         LoggedOut = true;
         Close();
     }

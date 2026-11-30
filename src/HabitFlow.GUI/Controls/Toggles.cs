@@ -35,7 +35,10 @@ public sealed class Segmented : PaintedControl
             _selected = value;
             var (x, w) = Slot(value);
             var (fromX, fromW) = (_pillX, _pillW);
-            Animator.Run(this, "pill", 220, t => { _pillX = fromX + (float)((x - fromX) * t); _pillW = fromW + (float)((w - fromW) * t); Invalidate(); });
+            if (!IsHandleCreated)
+                (_pillX, _pillW) = (x, w);
+            else
+                Animator.Run(this, "pill", 220, t => { _pillX = fromX + (float)((x - fromX) * t); _pillW = fromW + (float)((w - fromW) * t); Invalidate(); });
             SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
         }
     }

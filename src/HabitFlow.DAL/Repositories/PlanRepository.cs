@@ -44,7 +44,7 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
             db.Execute(
                 """
                 UPDATE PlanHabits SET TargetValue = @TargetValue, RecurrenceKind = @Kind, IntervalValue = @IntervalValue,
-                       IntervalUnit = @IntervalUnit, MonthDay = @MonthDay, StartTime = @StartTime,
+                       IntervalUnit = @IntervalUnit, MonthDay = @MonthDay, StartTime = @StartTime, ScheduleStartDate = @ScheduleStartDate,
                        DurationMinutes = @DurationMinutes, ReminderMinutesBefore = @ReminderMinutesBefore
                 WHERE PlanHabitId = @Id
                 """, HabitArgs(plan.Id, planHabit));
@@ -58,9 +58,9 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
         planHabit.Id = db.Insert(
             """
             INSERT INTO PlanHabits (PlanId, HabitId, TargetValue, RecurrenceKind, IntervalValue, IntervalUnit, MonthDay,
-                                    StartTime, DurationMinutes, ReminderMinutesBefore)
+                                    StartTime, DurationMinutes, ReminderMinutesBefore, ScheduleStartDate)
             VALUES (@PlanId, @HabitId, @TargetValue, @Kind, @IntervalValue, @IntervalUnit, @MonthDay,
-                    @StartTime, @DurationMinutes, @ReminderMinutesBefore)
+                    @StartTime, @DurationMinutes, @ReminderMinutesBefore, @ScheduleStartDate)
             """, HabitArgs(planId, planHabit));
         SaveWeekdays(planHabit);
     }
@@ -85,7 +85,8 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
         var habitsByPlan = habits.ToLookup(h => h.PlanId, h => PlanHabit.Restore(h.PlanHabitId, h.PlanId, h.HabitId, h.TargetValue,
             rules.Create(new RecurrenceSpec(h.RecurrenceKind, h.IntervalValue,
                 h.IntervalUnit is null ? null : Sql.EnumOf<IntervalUnit>(h.IntervalUnit), h.MonthDay, weekdays[h.PlanHabitId].ToList())),
-            Sql.TimeOf(h.StartTime), h.DurationMinutes, h.ReminderMinutesBefore));
+            Sql.TimeOf(h.StartTime), h.DurationMinutes, h.ReminderMinutesBefore,
+            h.ScheduleStartDate is null ? null : Sql.DateOf(h.ScheduleStartDate)));
         return plans.Select(p => Plan.Restore(p.PlanId, p.UserId, p.Name, p.Note, Sql.DateOf(p.StartDate), Sql.DateOf(p.EndDate),
             Sql.EnumOf<PlanStatus>(p.Status), habitsByPlan[p.PlanId], Sql.EnumOf<PlanPriority>(p.Priority))).ToList();
     }
@@ -102,7 +103,8 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
         return new
         {
             h.Id, PlanId = planId, h.HabitId, h.TargetValue, spec.Kind, spec.IntervalValue, IntervalUnit = spec.IntervalUnit?.ToString(),
-            spec.MonthDay, StartTime = Sql.Text(h.StartTime), h.DurationMinutes, h.ReminderMinutesBefore
+            spec.MonthDay, StartTime = Sql.Text(h.StartTime), h.DurationMinutes, h.ReminderMinutesBefore,
+            ScheduleStartDate = h.ScheduleStartDate is { } day ? Sql.Text(day) : null
         };
     }
 
@@ -129,6 +131,7 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
         public string? IntervalUnit { get; init; }
         public int? MonthDay { get; init; }
         public string StartTime { get; init; } = "";
+        public string? ScheduleStartDate { get; init; }
         public int DurationMinutes { get; init; }
         public int? ReminderMinutesBefore { get; init; }
     }

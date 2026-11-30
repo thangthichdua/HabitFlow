@@ -40,6 +40,9 @@ public interface IUserRepository
 {
     User? FindById(int id);
     User? FindByUsername(string username);
+    User? FindByRememberToken(string tokenHash);
+    void SetRememberToken(int userId, string tokenHash);
+    void RevokeRememberToken(string tokenHash);
     IReadOnlyList<User> List();
     void Add(User user);
     void Update(User user);

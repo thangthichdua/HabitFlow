@@ -8,6 +8,7 @@ namespace HabitFlow.GUI.State;
 /// </summary>
 public sealed class UserPreferences
 {
+    public string ColorMode { get; set; } = "system";
     public string Accent { get; set; } = "indigo";
     public string StartPage { get; set; } = "dashboard";
     public bool Reminders { get; set; } = true;

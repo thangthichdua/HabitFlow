@@ -130,6 +130,7 @@ public class TextField : Field
     public TextField(string? caption, string? placeholder = null, string? hint = null, bool password = false, int lines = 1) : base(caption, hint)
     {
         _lines = lines;
+        Frame.TabStop = false; // TextBox con là điểm Tab duy nhất của ô nhập.
         Input = new TextBox
         {
             BorderStyle = BorderStyle.None, Font = Theme.Body, ForeColor = Theme.Text, BackColor = Theme.Surface,
@@ -312,24 +313,15 @@ public sealed class SelectField : Field
         Frame.Focus();
         var menu = MenuRenderer.Menu();
         var dots = _items.Any(i => i.Dot != null);
-        menu.ShowImageMargin = false;
         foreach (var item in _items)
         {
             var choice = item;
-            var entry = new ToolStripMenuItem(choice.Text.Replace("&", "&&"))
-            {
-                Padding = new Padding(Theme.S(2), Theme.S(5), Theme.S(2), Theme.S(5)),
-                AccessibleDescription = choice == Selected ? MenuRenderer.Current : null,
-                Font = choice == Selected ? Theme.BodyStrong : Theme.Body,
-                Tag = dots ? new MenuRenderer.DotMark(choice.Dot) : null, // chấm màu vẽ trực tiếp, sắc nét, nằm trong vùng tô
-                AutoSize = false,
-                Width = Math.Max(Width, Theme.S(160)),
-                Height = Theme.S(32),
-            };
-            entry.Click += (_, _) => Select(choice.Id);
-            menu.Items.Add(entry);
+            var entry = MenuRenderer.Item(menu, choice.Text, () => Select(choice.Id));
+            entry.AccessibleDescription = choice == Selected ? MenuRenderer.Current : null;
+            entry.Font = choice == Selected ? Theme.BodyStrong : Theme.Body;
+            entry.Tag = dots ? new MenuRenderer.DotMark(choice.Dot) : null;
         }
-        menu.MinimumSize = new Size(Width, 0);
+        menu.MinimumSize = new Size(Math.Max(Frame.Width, Theme.S(160)), 0);
         menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(Frame, new Point(0, Frame.Height + Theme.S(4)));
     }
@@ -392,7 +384,9 @@ public sealed class DateField : Field
         Frame.Focus();
         if (ReadOnly)
             return;
-        var calendar = new MonthCalendar { MaxSelectionCount = 1, ShowToday = true, Font = Theme.Body };
+        var calendar = new MonthCalendar { MaxSelectionCount = 1, ShowToday = true, Font = Theme.Body,
+            BackColor = Theme.Surface, ForeColor = Theme.Text, TitleBackColor = Theme.Sidebar,
+            TitleForeColor = Theme.Text, TrailingForeColor = Theme.Muted };
         calendar.SetDate(_value.ToDateTime(TimeOnly.MinValue));
         var drop = new ToolStripDropDown { Padding = Padding.Empty, DropShadowEnabled = true };
         drop.Items.Add(new ToolStripControlHost(calendar) { Padding = Padding.Empty, Margin = Padding.Empty });

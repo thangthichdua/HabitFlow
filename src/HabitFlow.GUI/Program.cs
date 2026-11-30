@@ -22,9 +22,11 @@ static class Program
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
         AppServices services;
+        UserSession? session;
         try
         {
             services = new AppServices(AppSettings.Load(AppContext.BaseDirectory));
+            session = services.RememberedLogin.Restore();
         }
         catch (Exception ex)
         {
@@ -32,12 +34,15 @@ static class Program
             return;
         }
 
+        using var systemTheme = Theme.WatchWindowsSettings();
         // Đăng xuất quay lại màn đăng nhập; đóng màn đăng nhập thì thoát.
         while (true)
         {
-            UserSession? session;
-            using (var login = new frm000_dang_nhap(services))
+            if (session == null)
             {
+                Theme.UseColorMode("system");
+                Theme.UseAccent(null);
+                using var login = new frm000_dang_nhap(services);
                 if (login.ShowDialog() != DialogResult.OK || login.Session is null)
                     return;
                 session = login.Session;
@@ -46,6 +51,7 @@ static class Program
             Application.Run(shell);
             if (!shell.LoggedOut)
                 return;
+            session = null;
         }
     }
 

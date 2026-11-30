@@ -139,12 +139,14 @@ public sealed class dlg001_thoi_quen : ModalForm
     private void LoadSchedule()
     {
         var goal = _goals.FirstOrDefault(g => g.Id == _goal.SelectedId);
-        var existing = goal?.Habits.FirstOrDefault(h => h.HabitId == _habit?.Id);
+        if (goal is null) return;
+        var existing = goal.Habits.FirstOrDefault(h => h.HabitId == _habit?.Id);
         _schedule.Load(existing is null ? null : new PlanHabitInput(existing.HabitId, existing.TargetValue, existing.Rule.ToSpec(), existing.StartTime,
-            existing.DurationMinutes, existing.ReminderMinutesBefore), _defaultTarget.Value ?? 1, _shell.Prefs.DefaultReminderMinutes);
-        _goalNote.Text = goal?.Status == PlanStatus.Active
-            ? "Mục tiêu đang chạy: lịch mới áp dụng từ bây giờ; các lượt đã ghi và lượt quá khứ được giữ nguyên."
-            : "Mục tiêu đang ở dạng nháp: lịch được sinh khi bạn kích hoạt mục tiêu.";
+            existing.DurationMinutes, existing.ReminderMinutesBefore, existing.ScheduleStartDate), _defaultTarget.Value ?? 1,
+            _shell.Prefs.DefaultReminderMinutes, goal.StartDate, goal.EndDate);
+        _goalNote.Text = $"{goal.StartDate:dd/MM/yyyy} – {goal.EndDate:dd/MM/yyyy} · " +
+            (goal.Status == PlanStatus.Active ? "Thay đổi áp dụng cho các lượt chưa ghi từ bây giờ."
+                : "Lịch được sinh khi bạn kích hoạt mục tiêu.");
     }
 
     private async Task SaveAsync(AppButton save)

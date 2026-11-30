@@ -77,7 +77,7 @@ public static class Draw
     /// <summary>amount &gt; 0 làm sáng, &lt; 0 làm tối.</summary>
     public static Color Shade(Color c, double amount) => amount >= 0 ? Blend(c, Color.White, amount) : Blend(c, Color.Black, -amount);
 
-    public static Color Tint(Color c, double whiteness = 0.88) => Blend(c, Color.White, whiteness);
+    public static Color Tint(Color c, double whiteness = 0.88) => Blend(c, Theme.Surface, whiteness);
 
     public static Color Alpha(Color c, int alpha) => Color.FromArgb(alpha, c);
 

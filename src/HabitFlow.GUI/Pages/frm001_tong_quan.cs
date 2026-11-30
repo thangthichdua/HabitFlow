@@ -156,7 +156,7 @@ public sealed class frm001_tong_quan : Page
     {
         var row = new TodayRow(item);
         row.ToggleClicked += (_, _) => Toggle(row);
-        row.ValueClicked += (_, area) => EnterValue(row, area);
+        row.ValueClicked += (_, area) => EditProgress(row, area, row.Item.Record);
         return row;
     }
 
@@ -180,38 +180,6 @@ public sealed class frm001_tong_quan : Page
         var timer = new System.Windows.Forms.Timer { Interval = 380 };
         timer.Tick += (_, _) => { timer.Dispose(); Reload(); };
         timer.Start();
-    }
-
-    /// <summary>Nhập lượng thực tế (ví dụ đọc được 12/20 trang) trong khung nổi cạnh dòng.</summary>
-    private void EnterValue(TodayRow row, Rectangle area)
-    {
-        var o = row.Item.Record.Occurrence;
-        var panel = new Panel { Size = new Size(Theme.S(250), Theme.S(118)), BackColor = Theme.Surface };
-        var field = new NumberField($"Thực tế ({row.Item.Record.Unit}) · mục tiêu {Format.Number(o.TargetSnapshot)}") { Width = Theme.S(250) };
-        field.Value = o.ActualValue ?? o.TargetSnapshot;
-        var save = new AppButton("Lưu", ButtonKind.Primary, compact: true);
-        var full = new AppButton("Đủ mục tiêu", ButtonKind.Soft, compact: true);
-        panel.Controls.AddRange([field, save, full]);
-        save.Location = new Point(panel.Width - save.PreferredSize.Width, field.Bottom - Theme.S(6));
-        full.Location = new Point(save.Left - full.PreferredSize.Width - Theme.S(8), field.Bottom - Theme.S(6));
-        var drop = Popover.Show(row, area, panel);
-        field.Input.SelectAll();
-        field.FocusInput();
-        void Commit(decimal value)
-        {
-            if (value < 0)
-            {
-                field.Error = "Không nhận số âm.";
-                return;
-            }
-            drop.Close();
-            if (Guard.Run(() => Services.Journals.Record(Session, o.Id, value),
-                    value >= o.TargetSnapshot ? $"Đã ghi {Format.Number(value)} {row.Item.Record.Unit} · đạt mục tiêu" : $"Đã ghi {Format.Number(value)}/{Format.Number(o.TargetSnapshot)} {row.Item.Record.Unit}"))
-                Reload();
-        }
-        save.Click += (_, _) => { if (field.TryRead(out var v, "Thực tế")) Commit(v); };
-        full.Click += (_, _) => Commit(o.TargetSnapshot);
-        field.Input.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter && field.TryRead(out var v, "Thực tế")) { e.SuppressKeyPress = true; Commit(v); } };
     }
 
     private Control BuildNote()

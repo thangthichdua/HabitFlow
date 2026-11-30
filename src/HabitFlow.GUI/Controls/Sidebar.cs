@@ -62,8 +62,7 @@ public sealed class Sidebar : PaintedControl
 
         // Logo
         var logo = new Rectangle(pad + Theme.S(4), Theme.S(22), Theme.S(34), Theme.S(34));
-        Draw.Fill(g, logo, Theme.S(10), Theme.Primary);
-        Draw.Glyph(g, Icons.Check, Theme.Icon(12f), Color.White, logo);
+        Brand.Draw(g, logo);
         Draw.Text(g, "HabitFlow", Theme.Title, Theme.Text, new Rectangle(logo.Right + Theme.S(10), logo.Y - Theme.S(2), w, Theme.S(20)));
         Draw.Text(g, "Mục tiêu & thói quen", Theme.Caption, Theme.Muted, new Rectangle(logo.Right + Theme.S(10), logo.Y + Theme.S(17), w, Theme.S(16)));
 
@@ -93,7 +92,7 @@ public sealed class Sidebar : PaintedControl
                 Draw.Stroke(g, row, Theme.S(Theme.RadiusControl), Theme.Border);
                 Draw.Fill(g, new RectangleF(row.X - Theme.S(8), row.Y + Theme.S(10), Theme.S(3), row.Height - Theme.S(20)), Theme.S(2), Theme.Primary);
             }
-            var color = active ? Theme.Primary : Theme.Text2;
+            var color = active ? Theme.OnPrimarySoft : Theme.Text2;
             Draw.Glyph(g, item.Glyph, Theme.Icon(10.5f), color, new Rectangle(row.X + Theme.S(12), row.Y, Theme.S(18), row.Height));
             Draw.Text(g, item.Text, active ? Theme.BodyStrong : Theme.Body, active ? Theme.Text : Theme.Text2,
                 new Rectangle(row.X + Theme.S(42), row.Y, w - Theme.S(80), row.Height));
