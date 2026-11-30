@@ -159,6 +159,9 @@ public sealed class LinkText : Label
 public sealed class MenuRenderer : ToolStripProfessionalRenderer
 {
     public static readonly MenuRenderer Instance = new();
+
+    /// <summary>Đánh dấu mục đang được chọn trong ô chọn (tô nền nhạt cả dòng thay cho dấu check).</summary>
+    public const string Current = "current";
     private static readonly Bitmap Blank = new(Theme.S(14), Theme.S(14));
 
     private MenuRenderer() : base(new Palette()) => RoundedEdges = true;
@@ -184,11 +187,15 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
-        if (!e.Item.Selected || !e.Item.Enabled)
+        var current = e.Item.AccessibleDescription == Current;
+        if (!(e.Item.Selected || current) || !e.Item.Enabled)
             return;
         Draw.Smooth(e.Graphics);
-        Draw.Fill(e.Graphics, new RectangleF(Theme.S(4), 1, e.Item.Width - Theme.S(8), e.Item.Height - 2), Theme.S(6), Theme.Hover);
+        var color = current ? (e.Item.Selected ? Theme.Accent.SoftStrong : Theme.PrimarySoft) : Theme.Hover;
+        Draw.Fill(e.Graphics, new RectangleF(Theme.S(4), 1, e.Item.Width - Theme.S(8), e.Item.Height - 2), Theme.S(8), color);
     }
+
+    protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {

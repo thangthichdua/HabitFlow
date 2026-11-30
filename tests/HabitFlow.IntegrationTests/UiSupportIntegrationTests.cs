@@ -54,6 +54,9 @@ public class UiSupportIntegrationTests
         var days = db.Reports.Daily(anna, Nov1, Nov30);
         Assert.Equal(30, days.Count);
         Assert.Equal((72, 55, 14), (days.Sum(d => d.Stats.Due), days.Sum(d => d.Stats.Done), days.Sum(d => d.Stats.BonusPoints)));
+        // 30/11 lúc 12:00: có lịch Chạy bộ 06:00 và Đọc sách 21:00 (2 lượt) nhưng mới 1 lượt đến hạn.
+        // Tiến độ trong ngày chia cho 2 (đánh dấu 1 việc = 50%), còn tỷ lệ BR06 chia cho 1.
+        Assert.Equal((2, 1), (days[^1].Scheduled, days[^1].Stats.Due));
     }
 
     [Fact]

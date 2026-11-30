@@ -85,7 +85,7 @@ public sealed class frm005_thong_ke : Page
         {
             var total = new CompletionStats(days.Sum(d => d.Stats.Due), days.Sum(d => d.Stats.Done), days.Sum(d => d.Stats.BonusPoints));
             var kpis = Body.Add(new CardGrid(220));
-            var rate = new KpiTile();
+            var rate = new KpiTile { MemoryKey = "stats.rate" };
             rate.Set("Tỷ lệ hoàn thành", total.RateText, $"{total.Done}/{total.Due} lượt đã đến hạn", Icons.Stats, Theme.Primary,
                 ring: total.Rate is { } r ? (float)(r / 100m) : 0);
             var done = new KpiTile();

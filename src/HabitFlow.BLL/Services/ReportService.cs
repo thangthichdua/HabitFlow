@@ -7,7 +7,8 @@ public enum ReportPeriod { Week, Month }
 
 public sealed record ReportFilter(DateOnly From, DateOnly To, int? CategoryId = null, int? PlanId = null, int? HabitId = null);
 
-public sealed record PeriodRow(string Label, DateOnly Start, CompletionStats Stats);
+/// <summary>Scheduled = mọi lượt có lịch trong kỳ (kể cả chưa đến giờ) – dùng cho tiến độ trong ngày; Stats theo BR06.</summary>
+public sealed record PeriodRow(string Label, DateOnly Start, CompletionStats Stats, int Scheduled = 0);
 
 public sealed record RetentionRow(int HabitId, string HabitName, string CategoryName, StreakResult Streak, CompletionStats Stats);
 
@@ -71,7 +72,7 @@ public sealed class ReportService(IUnitOfWorkFactory unitOfWork, IClock clock)
         var byDay = Read(session, ToFilter(new ReportFilter(from, to, categoryId, planId)), now).ToLookup(r => r.Occurrence.DueDate);
         var rows = new List<PeriodRow>();
         for (var day = from; day <= to; day = day.AddDays(1))
-            rows.Add(new PeriodRow(day.ToString("dd/MM"), day, CompletionStats.Of(byDay[day].Select(r => r.Occurrence), now)));
+            rows.Add(new PeriodRow(day.ToString("dd/MM"), day, CompletionStats.Of(byDay[day].Select(r => r.Occurrence), now), byDay[day].Count()));
         return rows;
     }
 

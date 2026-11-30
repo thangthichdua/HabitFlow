@@ -80,7 +80,7 @@ public sealed class frm001_tong_quan : Page
         IReadOnlyList<PeriodRow> month, IReadOnlyList<HabitBoardItem> board)
     {
         var grid = new CardGrid(220) { Gap = Theme.S(Theme.Gap) };
-        var today = new KpiTile();
+        var today = new KpiTile { MemoryKey = "dash.today" };
         today.Set("Hoàn thành hôm nay", total == 0 ? "—" : $"{done}/{total}",
             total == 0 ? "Không có lịch hôm nay" : $"{Math.Round(100m * done / total)}% · còn {total - done} việc",
             Icons.Check, Theme.Primary, ring: total == 0 ? 0 : (float)done / total);
@@ -237,12 +237,15 @@ public sealed class frm001_tong_quan : Page
 
     private static Control BuildWeek(IReadOnlyList<PeriodRow> week, DateOnly today)
     {
-        var stats = Sum(week.Where(w => w.Start <= today));
+        // Tiến độ trong ngày = lượt đạt / mọi lượt có lịch của ngày đó (kể cả chưa đến giờ),
+        // nên hôm nay có 2 việc mà mới xong 1 thì là 50%, không phải 100%.
+        CompletionStats Progress(PeriodRow w) => new(w.Scheduled, w.Stats.Done, w.Stats.BonusPoints);
+        var stats = new CompletionStats(week.Where(w => w.Start <= today).Sum(w => w.Scheduled), week.Where(w => w.Start <= today).Sum(w => w.Stats.Done), 0);
         var monday = week[0].Start.ToDateTime(TimeOnly.MinValue);
         var card = new SectionCard("Tiến độ tuần",
             $"Tuần {System.Globalization.ISOWeek.GetWeekOfYear(monday)} · " + (stats.Due == 0 ? "chưa có lượt đến hạn" : $"trung bình {stats.RateText}"), 18);
-        var bars = new WeekBars { Today = today, Height = Theme.S(150) };
-        bars.SetData(week.Select(w => new DayPoint(w.Start, w.Stats, w.Start > today)).ToList());
+        var bars = new WeekBars { Today = today, Height = Theme.S(150), MemoryKey = "dash.week" };
+        bars.SetData(week.Select(w => new DayPoint(w.Start, Progress(w), w.Start > today)).ToList());
         card.Body.Add(bars);
         return card;
     }

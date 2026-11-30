@@ -98,7 +98,7 @@ public sealed record DayPoint(DateOnly Day, CompletionStats Stats, bool IsFuture
 public sealed class WeekBars : PaintedControl
 {
     private IReadOnlyList<DayPoint> _days = [];
-    private float _grow;
+    private float[] _shown = [];
     private int _hoverIndex = -1;
     private readonly ToolTip _tip = new() { InitialDelay = 150 };
 
@@ -107,11 +107,24 @@ public sealed class WeekBars : PaintedControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DateOnly Today { get; set; }
 
+    /// <summary>Khóa nhớ chiều cao cột giữa các lần nạp lại: cột chỉ chạy khi số liệu của ngày đó đổi.</summary>
+    public string? MemoryKey { get; set; }
+
     public void SetData(IReadOnlyList<DayPoint> days)
     {
         _days = days;
-        _grow = 0;
-        Animator.Run(this, "grow", 700, t => { _grow = (float)t; Invalidate(); });
+        var to = days.Select(d => (float)((d.Stats.Rate ?? 0) / 100m)).ToArray();
+        var from = days.Select((d, i) => MemoryKey is null ? to[i] : Animator.Swap($"{MemoryKey}.{d.Day}", to[i]) ?? to[i]).ToArray();
+        _shown = from.ToArray();
+        if (from.SequenceEqual(to))
+            Invalidate();
+        else
+            Animator.Run(this, "bars", 450, t =>
+            {
+                for (var i = 0; i < to.Length; i++)
+                    _shown[i] = from[i] + (float)((to[i] - from[i]) * t);
+                Invalidate();
+            });
     }
 
     private RectangleF Slot(int i)
@@ -137,7 +150,7 @@ public sealed class WeekBars : PaintedControl
             var barW = Math.Min(Theme.S(30), slot.Width * 0.5f);
             var x = slot.X + (slot.Width - barW) / 2;
             var isToday = d.Day == Today;
-            var rate = (float)((d.Stats.Rate ?? 0) / 100m);
+            var rate = i < _shown.Length ? _shown[i] : 0f;
             if (d.IsFuture || d.Stats.Due == 0)
             {
                 using var pen = new Pen(Theme.BorderStrong) { DashStyle = DashStyle.Dot };
@@ -147,7 +160,7 @@ public sealed class WeekBars : PaintedControl
             else
             {
                 Draw.Fill(g, new RectangleF(x, plotTop, barW, plotHeight), Theme.S(7), Theme.SurfaceAlt);
-                var h = Math.Max(Theme.S(6), plotHeight * rate * _grow);
+                var h = Math.Max(Theme.S(6), plotHeight * rate);
                 var color = isToday ? Theme.Primary : i == _hoverIndex ? Theme.Accent.Hover : Draw.Blend(Theme.Primary, Color.White, 0.45);
                 Draw.Fill(g, new RectangleF(x, plotBottom - h, barW, h), Theme.S(7), color);
                 if (isToday || i == _hoverIndex)
@@ -201,8 +214,8 @@ public sealed class TrendChart : PaintedControl
     public void SetData(IReadOnlyList<DayPoint> points)
     {
         _points = points;
-        _reveal = 0;
-        Animator.Run(this, "reveal", 800, t => { _reveal = (float)t; Invalidate(); });
+        _reveal = 1;
+        Invalidate();
     }
 
     private RectangleF Plot => new(Theme.S(40), Theme.S(12), Width - Theme.S(52), Height - Theme.S(42));
@@ -313,8 +326,8 @@ public sealed class RankList : PaintedControl
     {
         _items = items;
         Height = Math.Max(1, items.Count) * Theme.S(52);
-        _grow = 0;
-        Animator.Run(this, "grow", 650, t => { _grow = (float)t; Invalidate(); });
+        _grow = 1;
+        Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)

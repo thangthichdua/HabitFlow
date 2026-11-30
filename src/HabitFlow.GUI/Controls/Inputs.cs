@@ -318,7 +318,8 @@ public sealed class SelectField : Field
             var entry = new ToolStripMenuItem(choice.Text.Replace("&", "&&"))
             {
                 Padding = new Padding(Theme.S(2), Theme.S(5), Theme.S(2), Theme.S(5)),
-                Checked = choice == Selected,
+                AccessibleDescription = choice == Selected ? MenuRenderer.Current : null,
+                Font = choice == Selected ? Theme.BodyStrong : Theme.Body,
                 Image = choice.Dot is { } c ? Draw.Dot(c) : null,
                 AutoSize = false,
                 Width = Math.Max(Width, Theme.S(160)),

@@ -30,7 +30,7 @@ public sealed class dlg004_chi_tiet_thoi_quen : ModalForm
                      ("Điểm thưởng", $"{item.AllTime.BonusPoints}", "đạt trước giờ hẹn", Icons.Lightning, Theme.Primary, false),
                  })
         {
-            var tile = new KpiTile { Height = Theme.S(112) };
+            var tile = new KpiTile();
             tile.Set(label, value, caption, glyph, c, emoji);
             kpis.Controls.Add(tile);
         }
