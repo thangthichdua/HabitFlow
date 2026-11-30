@@ -24,6 +24,8 @@ internal static class Native
     /// <summary>Windows 11: tô thanh tiêu đề cùng màu thanh bên để khung cửa sổ liền mạch.</summary>
     public static void CaptionColor(IntPtr hwnd, Color back, Color text)
     {
+        var dark = Theme.IsDark ? 1 : 0;
+        _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         var bg = back.R | back.G << 8 | back.B << 16;
         var fg = text.R | text.G << 8 | text.B << 16;
         _ = DwmSetWindowAttribute(hwnd, 35, ref bg, sizeof(int));
@@ -53,7 +55,7 @@ public sealed class Toast : Form
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Theme.Text;
+        BackColor = Color.FromArgb(36, 41, 57);
         Font = Theme.Body;
         var width = Math.Min(Theme.S(420), Draw.Measure(message, Theme.Body).Width + Theme.S(72));
         Size = new Size(width, Theme.S(48));
@@ -129,7 +131,7 @@ public sealed class Toast : Form
         var (glyph, color) = _kind switch
         {
             ToastKind.Error => (Icons.Warning, Theme.Danger),
-            ToastKind.Info => (Icons.Info, Theme.Accent.SoftStrong),
+            ToastKind.Info => (Icons.Info, Draw.Shade(Theme.Primary, 0.60)),
             _ => (Icons.Check, ColorTranslator.FromHtml("#4ADE80")),
         };
         var circle = new Rectangle(Theme.S(14), (Height - Theme.S(22)) / 2, Theme.S(22), Theme.S(22));

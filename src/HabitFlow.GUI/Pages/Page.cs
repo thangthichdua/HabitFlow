@@ -38,6 +38,42 @@ public abstract class Page : Form
     protected DateTime Now => Services.Clock.Now;
     protected DateOnly Today => DateOnly.FromDateTime(Services.Clock.Now);
 
+    /// <summary>Nhập lượng thực tế (ví dụ đọc được 12/20 trang) trong khung nổi cạnh dòng.</summary>
+    protected void EditProgress(Control anchor, Rectangle area, OccurrenceRecord record)
+    {
+        var o = record.Occurrence;
+        var panel = new Panel { Width = Theme.S(280), BackColor = Theme.Surface };
+        var field = new NumberField($"Thực tế ({record.Unit}) · mục tiêu {Format.Number(o.TargetSnapshot)}") { Width = panel.Width };
+        field.Value = o.ActualValue ?? 0;
+        var save = new AppButton("Lưu", ButtonKind.Primary, compact: true);
+        var full = new AppButton("Đủ mục tiêu", ButtonKind.Soft, compact: true);
+        panel.Controls.AddRange([field, save, full]);
+        save.Location = new Point(panel.Width - save.PreferredSize.Width, field.Bottom + Theme.S(4));
+        full.Location = new Point(save.Left - full.PreferredSize.Width - Theme.S(8), field.Bottom + Theme.S(4));
+        panel.Height = Math.Max(save.Bottom, full.Bottom);
+        var drop = Popover.Show(anchor, area, panel);
+        field.Input.SelectAll();
+        field.FocusInput();
+        void Commit(decimal value)
+        {
+            if (value < 0)
+            {
+                field.Error = "Không nhận số âm.";
+                return;
+            }
+
+            if (Guard.Run(() => Services.Journals.Record(Session, o.Id, value),
+                    value >= o.TargetSnapshot ? $"Đã ghi {Format.Number(value)} {record.Unit} · đạt mục tiêu" : $"Đã ghi {Format.Number(value)}/{Format.Number(o.TargetSnapshot)} {record.Unit}"))
+            {
+                drop.Close();
+                BeginInvoke(Reload);
+            }
+        }
+        save.Click += (_, _) => { if (field.TryRead(out var v, "Thực tế")) Commit(v); };
+        full.Click += (_, _) => Commit(o.TargetSnapshot);
+        field.Input.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter && field.TryRead(out var v, "Thực tế")) { e.SuppressKeyPress = true; Commit(v); } };
+    }
+
     public abstract void Reload();
 
     /// <summary>Dựng lại toàn bộ thân trang trong một lần (tránh nháy khi thay nhiều thẻ).</summary>

@@ -211,7 +211,8 @@ public sealed class dlg003_muc_tieu : ModalForm
             _guard.Info("Mọi thói quen đã có trong mục tiêu. Tạo thêm thói quen ở trang Thói quen.");
             return;
         }
-        using var dialog = new dlg005_lich_thoi_quen(available, _categories, existing, _shell.Prefs.DefaultReminderMinutes);
+        using var dialog = new dlg005_lich_thoi_quen(available, _categories, existing, _shell.Prefs.DefaultReminderMinutes,
+            _start.Value, _end.Value);
         if (dialog.ShowModal(this) != DialogResult.OK || dialog.Result is not { } result)
             return;
         var index = _items.FindIndex(i => i.HabitId == (habitId ?? result.HabitId));
@@ -293,7 +294,8 @@ public sealed class dlg003_muc_tieu : ModalForm
             try { frequency = ReportService.Frequency(rules.Create(input.Recurrence)); }
             catch (HabitFlowException) { frequency = input.Recurrence.Kind; }
             var end = input.StartTime.AddMinutes(input.DurationMinutes);
-            _summary = $"{frequency} · {input.StartTime:HH:mm}–{end:HH:mm} · {Format.Number(input.TargetValue)} {habit?.Unit}" +
+            _summary = (input.ScheduleStartDate is { } start ? $"Từ {start:dd/MM/yyyy} · " : "") +
+                       $"{frequency} · {input.StartTime:HH:mm}–{end:HH:mm} · {Format.Number(input.TargetValue)} {habit?.Unit}" +
                        (input.ReminderMinutesBefore is { } r ? $" · nhắc trước {r}′" : "");
             Height = Theme.S(60);
             Cursor = editable ? Cursors.Hand : Cursors.Default;
@@ -351,7 +353,8 @@ public sealed class dlg005_lich_thoi_quen : ModalForm
     private readonly Guard _guard;
     private readonly IReadOnlyList<Habit> _habits;
 
-    public dlg005_lich_thoi_quen(IReadOnlyList<Habit> habits, IReadOnlyDictionary<int, HabitCategory> categories, PlanHabitInput? existing, int defaultReminder)
+    public dlg005_lich_thoi_quen(IReadOnlyList<Habit> habits, IReadOnlyDictionary<int, HabitCategory> categories,
+        PlanHabitInput? existing, int defaultReminder, DateOnly planStart, DateOnly planEnd)
         : base(existing is null ? "Thêm thói quen vào mục tiêu" : "Sửa lịch thói quen", "Chọn tần suất, giờ thực hiện và mục tiêu cho mỗi lượt.", 620, 640)
     {
         _habits = habits;
@@ -361,11 +364,11 @@ public sealed class dlg005_lich_thoi_quen : ModalForm
         Content.Add(new SectionLabel("LỊCH THỰC HIỆN"));
         Content.Add(_schedule);
         var current = habits.FirstOrDefault(h => h.Id == _habit.SelectedId);
-        _schedule.Load(existing, current?.DefaultTarget ?? 1, defaultReminder);
+        _schedule.Load(existing, current?.DefaultTarget ?? 1, defaultReminder, planStart, planEnd);
         _habit.SelectionChanged += (_, _) =>
         {
             if (existing is null && habits.FirstOrDefault(h => h.Id == _habit.SelectedId) is { } h)
-                _schedule.Load(null, h.DefaultTarget, defaultReminder);
+                _schedule.Load(null, h.DefaultTarget, defaultReminder, planStart, planEnd);
         };
         var ok = AddFooter(new AppButton(existing is null ? "Thêm vào mục tiêu" : "Cập nhật lịch", ButtonKind.Primary, Icons.Check));
         ok.Click += (_, _) =>

@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\..\src\HabitFlow.GUI\Views\TimelineLayout.cs" Link="Ui\TimelineLayout.cs" />
+    <Compile Include="..\..\src\HabitFlow.GUI\Views\TimelineAxis.cs" Link="Ui\TimelineAxis.cs" />
   </ItemGroup>
 
   <ItemGroup>

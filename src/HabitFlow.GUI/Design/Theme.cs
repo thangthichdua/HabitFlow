@@ -4,16 +4,16 @@ namespace HabitFlow.GUI.Design;
 public sealed record Accent(string Key, string Name, Color Primary)
 {
     public Color Hover => Draw.Shade(Primary, -0.10);
-    public Color Soft => Draw.Blend(Primary, Color.White, 0.90);
-    public Color SoftStrong => Draw.Blend(Primary, Color.White, 0.80);
-    public Color OnSoft => Draw.Shade(Primary, -0.18);
+    public Color Soft => Draw.Tint(Primary, 0.90);
+    public Color SoftStrong => Draw.Tint(Primary, 0.80);
+    public Color OnSoft => Draw.Shade(Primary, Theme.IsDark ? 0.56 : -0.18);
 }
 
 /// <summary>
 /// Design System: bảng màu, kiểu chữ, khoảng cách, bo góc. Mọi control đọc màu ở đây nên đổi màu nhấn
 /// (Cài đặt → Giao diện) chỉ cần dựng lại trang.
 /// </summary>
-public static class Theme
+public static partial class Theme
 {
     public static readonly Accent[] Accents =
     [
@@ -28,30 +28,50 @@ public static class Theme
     public static void UseAccent(string? key) => Accent = Accents.FirstOrDefault(a => a.Key == key) ?? Accents[0];
 
     // Nền và bề mặt
-    public static readonly Color Bg = ColorTranslator.FromHtml("#F5F6FA");
-    public static readonly Color Sidebar = ColorTranslator.FromHtml("#FAFAFC");
-    public static readonly Color Surface = Color.White;
-    public static readonly Color SurfaceAlt = ColorTranslator.FromHtml("#F8F9FC");
-    public static readonly Color Hover = ColorTranslator.FromHtml("#F1F2F7");
-    public static readonly Color Pressed = ColorTranslator.FromHtml("#E8EAF1");
-    public static readonly Color Border = ColorTranslator.FromHtml("#E6E8EF");
-    public static readonly Color BorderStrong = ColorTranslator.FromHtml("#D3D7E1");
-    public static readonly Color Divider = ColorTranslator.FromHtml("#EFF1F5");
+    private static readonly ThemeTone BgTone = new(0xF5F6FA, 0x141722);
+    public static Color Bg => BgTone.Value;
+    private static readonly ThemeTone SidebarTone = new(0xFAFAFC, 0x191D2A);
+    public static Color Sidebar => SidebarTone.Value;
+    private static readonly ThemeTone SurfaceTone = new(0xFFFFFF, 0x202534);
+    public static Color Surface => SurfaceTone.Value;
+    private static readonly ThemeTone SurfaceAltTone = new(0xF8F9FC, 0x252B3B);
+    public static Color SurfaceAlt => SurfaceAltTone.Value;
+    private static readonly ThemeTone HoverTone = new(0xF1F2F7, 0x2C3245);
+    public static Color Hover => HoverTone.Value;
+    private static readonly ThemeTone PressedTone = new(0xE8EAF1, 0x343C50);
+    public static Color Pressed => PressedTone.Value;
+    private static readonly ThemeTone BorderTone = new(0xE6E8EF, 0x384055);
+    public static Color Border => BorderTone.Value;
+    private static readonly ThemeTone BorderStrongTone = new(0xD3D7E1, 0x515B71);
+    public static Color BorderStrong => BorderStrongTone.Value;
+    private static readonly ThemeTone DividerTone = new(0xEFF1F5, 0x31384A);
+    public static Color Divider => DividerTone.Value;
 
     // Chữ
-    public static readonly Color Text = ColorTranslator.FromHtml("#1B1F2E");
-    public static readonly Color Text2 = ColorTranslator.FromHtml("#565E72");
-    public static readonly Color Muted = ColorTranslator.FromHtml("#8D93A6");
+    private static readonly ThemeTone TextTone = new(0x1B1F2E, 0xF2F4FA);
+    public static Color Text => TextTone.Value;
+    private static readonly ThemeTone Text2Tone = new(0x565E72, 0xC6CCDB);
+    public static Color Text2 => Text2Tone.Value;
+    private static readonly ThemeTone MutedTone = new(0x8D93A6, 0xA5AEC3);
+    public static Color Muted => MutedTone.Value;
 
     // Trạng thái
-    public static readonly Color Success = ColorTranslator.FromHtml("#1F9D63");
-    public static readonly Color SuccessSoft = ColorTranslator.FromHtml("#E4F5EC");
-    public static readonly Color Warning = ColorTranslator.FromHtml("#D48806");
-    public static readonly Color WarningSoft = ColorTranslator.FromHtml("#FFF4DE");
-    public static readonly Color Danger = ColorTranslator.FromHtml("#E5484D");
-    public static readonly Color DangerSoft = ColorTranslator.FromHtml("#FDECEC");
-    public static readonly Color Flame = ColorTranslator.FromHtml("#F97316");
-    public static readonly Color Gold = ColorTranslator.FromHtml("#F5A524");
+    private static readonly ThemeTone SuccessTone = new(0x1F9D63, 0x67D4A1);
+    public static Color Success => SuccessTone.Value;
+    private static readonly ThemeTone SuccessSoftTone = new(0xE4F5EC, 0x203D34);
+    public static Color SuccessSoft => SuccessSoftTone.Value;
+    private static readonly ThemeTone WarningTone = new(0xD48806, 0xF4BB63);
+    public static Color Warning => WarningTone.Value;
+    private static readonly ThemeTone WarningSoftTone = new(0xFFF4DE, 0x403421);
+    public static Color WarningSoft => WarningSoftTone.Value;
+    private static readonly ThemeTone DangerTone = new(0xE5484D, 0xFF9098);
+    public static Color Danger => DangerTone.Value;
+    private static readonly ThemeTone DangerSoftTone = new(0xFDECEC, 0x452A34);
+    public static Color DangerSoft => DangerSoftTone.Value;
+    private static readonly ThemeTone FlameTone = new(0xF97316, 0xFF995D);
+    public static Color Flame => FlameTone.Value;
+    private static readonly ThemeTone GoldTone = new(0xF5A524, 0xF5BC5B);
+    public static Color Gold => GoldTone.Value;
 
     public static Color Primary => Accent.Primary;
     public static Color PrimaryHover => Accent.Hover;

@@ -17,6 +17,11 @@ public sealed class frm000_dang_nhap : Form
     private readonly Stack _registerView = new() { BackColor = Theme.Surface, Gap = Theme.S(4) };
     private readonly TextField _username = new("Tên đăng nhập", "vd. anna");
     private readonly TextField _password = new("Mật khẩu", password: true);
+    private readonly CheckBox _remember = new()
+    {
+        Text = "Ghi nhớ đăng nhập trên máy này", Checked = true,
+        Height = Theme.S(28), ForeColor = Theme.Text2, Font = Theme.Small, UseMnemonic = false,
+    };
     private readonly Label _loginError = ErrorLabel();
     private readonly AppButton _loginButton = new("Đăng nhập", ButtonKind.Primary);
     private readonly TextField _newUsername = new("Tên đăng nhập", "vd. nguyen.an", "3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới");
@@ -36,7 +41,8 @@ public sealed class frm000_dang_nhap : Form
         ClientSize = new Size(Theme.S(980), Theme.S(620));
         BackColor = Theme.Surface;
         Font = Theme.Body;
-        Icon = SystemIcons.Application;
+        Icon = Brand.Icon;
+        ForeColor = Theme.Text;
         _registerGuard = new Guard(_registerView).Field("Username", _newUsername).Field("FullName", _fullName)
             .Field("NewPassword", _newPassword).Field("Password", _newPassword).Field("ConfirmPassword", _confirm);
 
@@ -51,6 +57,12 @@ public sealed class frm000_dang_nhap : Form
         _loginView.Resize += (_, _) => Center();
         _registerView.Resize += (_, _) => Center();
         ShowView(register: false);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Native.CaptionColor(Handle, Theme.Sidebar, Theme.Text);
     }
 
     public UserSession? Session { get; private set; }
@@ -90,7 +102,7 @@ public sealed class frm000_dang_nhap : Form
             Heading("Chào mừng trở lại"),
             Sub("Đăng nhập để tiếp tục hành trình xây dựng thói quen."),
             new Panel { Height = Theme.S(8) },
-            _username, _password, _loginError,
+            _username, _password, _remember, _loginError,
             new Panel { Height = Theme.S(4) },
             _loginButton,
             Switcher("Chưa có tài khoản? ", "Tạo tài khoản", () => ShowView(register: true)),
@@ -148,10 +160,10 @@ public sealed class frm000_dang_nhap : Form
         try
         {
             // Băm PBKDF2 mất ~0,1 giây: chạy nền để giao diện không đứng.
-            var (user, password) = (_username.Text, _password.Text);
+            var (user, password, remember) = (_username.Text, _password.Text, _remember.Checked);
             await Task.Run(() =>
             {
-                try { session = _services.Auth.Login(user, password); }
+                try { session = _services.RememberedLogin.Login(user, password, remember); }
                 catch (Domain.HabitFlowException ex) { error = ex.Message; }
             });
         }
@@ -188,8 +200,7 @@ public sealed class frm000_dang_nhap : Form
             }
             var pad = Theme.S(44);
             var logo = new Rectangle(pad, Theme.S(44), Theme.S(40), Theme.S(40));
-            Draw.Fill(g, logo, Theme.S(12), Color.FromArgb(40, 255, 255, 255));
-            Draw.Glyph(g, Icons.Check, Theme.Icon(14f), Color.White, logo);
+            Brand.Draw(g, logo);
             Draw.Text(g, "HabitFlow", Theme.H2, Color.White, new Rectangle(logo.Right + Theme.S(12), logo.Y, Theme.S(240), logo.Height));
 
             // Vòng minh họa

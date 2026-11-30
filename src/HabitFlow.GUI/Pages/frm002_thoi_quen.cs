@@ -96,6 +96,7 @@ public sealed class frm002_thoi_quen : Page
             card.Open += (_, _) => ShowDetail(item);
             card.MenuClicked += (_, point) => ShowMenu(card, point);
             card.ToggleClicked += (_, _) => Toggle(card);
+            card.ProgressClicked += (_, area) => ChooseProgress(card, area);
             grid.Controls.Add(card);
         }
     }
@@ -132,6 +133,23 @@ public sealed class frm002_thoi_quen : Page
         MenuRenderer.Item(menu, "Xóa", () => Later(() => Delete(item)), Icons.Delete, danger: true);
         menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(card, point);
+    }
+
+    private void ChooseProgress(HabitCard card, Rectangle area)
+    {
+        if (card.EditableToday.Count == 1)
+        {
+            EditProgress(card, area, card.EditableToday[0]);
+            return;
+        }
+        var menu = MenuRenderer.Menu();
+        foreach (var record in card.EditableToday)
+        {
+            var label = $"{record.Occurrence.DueAt:HH:mm} · {record.PlanName} · {HabitCard.ProgressText(record)}";
+            MenuRenderer.Item(menu, label, () => BeginInvoke(() => EditProgress(card, area, record)), Icons.Clock);
+        }
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(card, menu);
+        menu.Show(card, new Point(area.Left, area.Bottom));
     }
 
     private void Edit(int habitId)

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using HabitFlow.Domain;
 
 namespace HabitFlow.BLL;
@@ -21,8 +22,11 @@ public sealed class AuthService(IUnitOfWorkFactory unitOfWork, IPasswordHasher h
         return UserSession.Of(user);
     }
 
-    public UserSession Login(string username, string password)
+    public UserSession Login(string username, string password) => Login(username, password, false, out _);
+
+    public UserSession Login(string username, string password, bool remember, out byte[]? token)
     {
+        token = null;
         using var work = unitOfWork.Begin();
         var user = work.Users.FindByUsername(Text.Normalize(username)) ?? throw new AuthorizationException(InvalidLogin);
         user.EnsureCanLogin();
@@ -37,9 +41,31 @@ public sealed class AuthService(IUnitOfWorkFactory unitOfWork, IPasswordHasher h
         }
         user.RegisterSuccessfulLogin();
         work.Users.Update(user);
+        if (remember)
+        {
+            token = RandomNumberGenerator.GetBytes(32);
+            work.Users.SetRememberToken(user.Id, TokenHash(token));
+        }
         work.Commit();
         return UserSession.Of(user);
     }
+
+    public UserSession? RestoreLogin(byte[] token)
+    {
+        if (token.Length != 32) return null;
+        using var work = unitOfWork.Begin();
+        var user = work.Users.FindByRememberToken(TokenHash(token));
+        return user == null ? null : UserSession.Of(user);
+    }
+
+    public void ForgetLogin(byte[] token)
+    {
+        using var work = unitOfWork.Begin();
+        work.Users.RevokeRememberToken(TokenHash(token));
+        work.Commit();
+    }
+
+    private static string TokenHash(byte[] token) => Convert.ToHexString(SHA256.HashData(token));
 
     public void ChangePassword(UserSession session, string currentPassword, string newPassword, string confirmPassword)
     {

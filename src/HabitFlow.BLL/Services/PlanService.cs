@@ -8,7 +8,8 @@ public sealed record PlanHabitInput(
     RecurrenceSpec Recurrence,
     TimeOnly StartTime,
     int DurationMinutes,
-    int? ReminderMinutesBefore);
+    int? ReminderMinutesBefore,
+    DateOnly? ScheduleStartDate = null);
 
 public sealed record PlanInput(
     int? PlanId,
@@ -138,7 +139,7 @@ public sealed class PlanService(IUnitOfWorkFactory unitOfWork, IClock clock, Rec
     /// <summary>Dạng nhập của một kế hoạch đã lưu (để form sửa rồi gửi lại).</summary>
     public static PlanInput ToInput(Plan plan) => new(plan.Id, plan.Name, plan.StartDate, plan.EndDate, plan.Note,
         plan.Habits.Select(h => new PlanHabitInput(h.HabitId, h.TargetValue, h.Rule.ToSpec(), h.StartTime, h.DurationMinutes,
-            h.ReminderMinutesBefore)).ToList(), plan.Priority);
+            h.ReminderMinutesBefore, h.ScheduleStartDate)).ToList(), plan.Priority);
 
     /// <summary>
     /// Đặt (hoặc đổi) lịch của một thói quen trong kế hoạch: Nháp thì lưu nháp, Đang chạy thì đi qua UC04
@@ -212,11 +213,12 @@ public sealed class PlanService(IUnitOfWorkFactory unitOfWork, IClock clock, Rec
         foreach (var row in input.Habits)
         {
             var rule = rules.Create(row.Recurrence);
+            PlanHabit.ValidateStartDate(row.ScheduleStartDate, plan.StartDate, plan.EndDate);
             if (plan.Habits.FirstOrDefault(h => h.HabitId == row.HabitId) is { } existing)
-                existing.Reconfigure(row.TargetValue, rule, row.StartTime, row.DurationMinutes, row.ReminderMinutesBefore);
+                existing.Reconfigure(row.TargetValue, rule, row.StartTime, row.DurationMinutes, row.ReminderMinutesBefore, row.ScheduleStartDate);
             else
                 plan.AddHabit(new PlanHabit(row.HabitId, row.TargetValue, rule, row.StartTime,
-                    row.DurationMinutes, row.ReminderMinutesBefore));
+                    row.DurationMinutes, row.ReminderMinutesBefore, row.ScheduleStartDate));
         }
     }
 

@@ -21,6 +21,8 @@ public sealed class ScheduleEditor : Stack
     private readonly SelectField _unit = new("Đơn vị");
     private readonly NumberField _monthDay = new("Ngày trong tháng", "Tháng ngắn hơn: dời về ngày cuối tháng");
     private readonly TimeField _time = new("Giờ bắt đầu");
+    private readonly DateField _startDate = new("Ngày bắt đầu");
+    private DateOnly _planStart, _planEnd;
     private readonly NumberField _duration = new("Thời lượng (phút)");
     private readonly NumberField _target = new("Mục tiêu mỗi lượt");
     private readonly Switch _remind = new();
@@ -42,7 +44,8 @@ public sealed class ScheduleEditor : Stack
         _customRow.Controls.Add(_customKind);
         _intervalRow = new HRow(1, 1).Add(_every, _unit);
         _monthRow = new HRow(1, 1).Add(_monthDay, new Panel { BackColor = Theme.Surface, Height = 1 });
-        var timeRow = new HRow(1, 1, 1).Add(_time, _duration, _target);
+        var timeRow = new HRow(1, 1).Add(_startDate, _time);
+        var targetRow = new HRow(1, 1).Add(_duration, _target);
 
         var remindLabel = new Label { Text = "Nhắc trước giờ thực hiện", Font = Theme.Body, ForeColor = Theme.Text, AutoSize = true, BackColor = Theme.Surface, UseMnemonic = false };
         var minutes = new Label { Text = "phút", Font = Theme.Body, ForeColor = Theme.Text2, AutoSize = true, BackColor = Theme.Surface, UseMnemonic = false };
@@ -58,14 +61,14 @@ public sealed class ScheduleEditor : Stack
         _remindMinutes.Height = Theme.S(38);
         _remindRow = new HRow().Add(remindLine);
 
-        Controls.AddRange([freqRow, _weekdays, _weekdayHint, _customRow, _intervalRow, _monthRow, timeRow, _remindRow]);
+        Controls.AddRange([freqRow, _weekdays, _weekdayHint, _customRow, _intervalRow, _monthRow, timeRow, targetRow, _remindRow]);
         _frequency.SelectedIndexChanged += (_, _) => UpdateVisibility();
         _customKind.SelectedIndexChanged += (_, _) => UpdateVisibility();
         _remind.CheckedChanged += (_, _) => _remindMinutes.Enabled = _remind.Checked;
-        Load(null, 1);
     }
 
     public Guard Bind(Guard guard) => guard
+        .Field(nameof(PlanHabit.ScheduleStartDate), _startDate)
         .Field("TargetValue", _target).Field("DurationMinutes", _duration).Field("ReminderMinutesBefore", _remindMinutes)
         .Field("Value", _every).Field("IntervalValue", _every).Field("IntervalUnit", _unit).Field("MonthDay", _monthDay).Field("Day", _monthDay);
 
@@ -80,8 +83,10 @@ public sealed class ScheduleEditor : Stack
     }
 
     /// <summary>Nạp lịch có sẵn (null = mặc định hằng ngày 07:00, 30 phút, nhắc 10 phút).</summary>
-    public void Load(PlanHabitInput? input, decimal defaultTarget, int defaultReminder = 10)
+    public void Load(PlanHabitInput? input, decimal defaultTarget, int defaultReminder, DateOnly planStart, DateOnly planEnd)
     {
+        (_planStart, _planEnd) = (planStart, planEnd);
+        _startDate.Value = input?.ScheduleStartDate ?? planStart;
         var spec = input?.Recurrence ?? new RecurrenceSpec(IntervalRecurrence.KindKey, 1, IntervalUnit.Day);
         var daily = spec is { Kind: IntervalRecurrence.KindKey, IntervalValue: 1, IntervalUnit: IntervalUnit.Day } or { Kind: WeekdayRecurrence.KindKey, Weekdays.Count: 7 };
         _frequency.SelectedIndex = daily ? 0 : spec.Kind == WeekdayRecurrence.KindKey ? 1 : 2;
@@ -105,6 +110,8 @@ public sealed class ScheduleEditor : Stack
     public PlanHabitInput? Read(int habitId, Guard guard)
     {
         guard.Clear();
+        if (!guard.Run(() => PlanHabit.ValidateStartDate(_startDate.Value, _planStart, _planEnd)))
+            return null;
         if (!_target.TryRead(out var target, "Mục tiêu") || !_duration.TryRead(out var duration, "Thời lượng") || !_time.TryRead(out var time))
             return null;
         int? remind = null;
@@ -143,6 +150,7 @@ public sealed class ScheduleEditor : Stack
                 }
                 break;
         }
-        return new PlanHabitInput(habitId, target, spec, time, (int)duration, remind);
+        return new PlanHabitInput(habitId, target, spec, time, (int)duration, remind,
+            _startDate.Value == _planStart ? null : _startDate.Value);
     }
 }

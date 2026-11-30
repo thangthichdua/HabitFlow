@@ -185,16 +185,33 @@ public sealed class HabitCard : PaintedControl
 {
     private Rectangle _menu, _check;
     private string? _hoverPart;
+    private readonly AppButton? _progress;
 
     public HabitCard(HabitBoardItem item)
     {
         Item = item;
-        Height = Theme.S(196);
+        EditableToday = item.Today.Where(r => r.PlanStatus is PlanStatus.Active or PlanStatus.Completed
+            && r.Occurrence.Status != OccurrenceStatus.Missed).ToArray();
+        Height = Theme.S(EditableToday.Count == 0 ? 196 : 236);
         Cursor = Cursors.Hand;
         AccessibleName = item.Habit.Name;
+        if (EditableToday.Count > 0)
+        {
+            var detail = EditableToday.Count == 1 ? ProgressText(EditableToday[0]) : $"{EditableToday.Count} lượt hôm nay";
+            _progress = new AppButton($"Ghi tiến độ · {detail}", ButtonKind.Soft, Icons.Edit, compact: true)
+            {
+                AutoSize = false, AccessibleName = $"Ghi tiến độ {item.Habit.Name}, {detail}",
+            };
+            _progress.Click += (_, _) => ProgressClicked?.Invoke(this, _progress.Bounds);
+            Controls.Add(_progress);
+        }
     }
 
     public HabitBoardItem Item { get; }
+    public IReadOnlyList<OccurrenceRecord> EditableToday { get; }
+    public static string ProgressText(OccurrenceRecord r) =>
+        $"{Format.Number(r.Occurrence.ActualValue ?? 0)}/{Format.Number(r.Occurrence.TargetSnapshot)} {r.Unit}";
+    public event EventHandler<Rectangle>? ProgressClicked;
 
     public event EventHandler? Open;
     public event EventHandler<Point>? MenuClicked;
@@ -202,8 +219,19 @@ public sealed class HabitCard : PaintedControl
 
     /// <summary>Lượt hôm nay mà nút một chạm sẽ tác động: lượt chưa đạt đầu tiên, hoặc lượt cuối nếu đã đạt hết.</summary>
     public OccurrenceRecord? TodayTarget =>
-        Item.Today.FirstOrDefault(r => r.Occurrence.Status != OccurrenceStatus.Done && r.PlanStatus == PlanStatus.Active)
-        ?? Item.Today.LastOrDefault(r => r.PlanStatus is PlanStatus.Active or PlanStatus.Completed);
+        EditableToday.FirstOrDefault(r => r.Occurrence.Status != OccurrenceStatus.Done && r.PlanStatus == PlanStatus.Active)
+        ?? EditableToday.LastOrDefault();
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        if (_progress != null)
+        {
+            var pad = Theme.S(18);
+            _progress.SetBounds(Card.Inset.Left + pad, Height - Card.Inset.Bottom - pad - Theme.S(74),
+                Math.Max(0, Width - Card.Inset.Horizontal - pad * 2), Theme.S(30));
+        }
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {

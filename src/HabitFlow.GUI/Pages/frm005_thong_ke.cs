@@ -49,7 +49,6 @@ public sealed class frm005_thong_ke : Page
     private void ChooseCategory()
     {
         var menu = MenuRenderer.Menu();
-        menu.ShowImageMargin = false;
         MenuRenderer.Item(menu, "Tất cả danh mục", () => { _categoryId = null; Reload(); }).Tag = new MenuRenderer.DotMark(null);
         foreach (var c in _categories)
             MenuRenderer.Item(menu, c.Category.Name, () => { _categoryId = c.Category.Id; Reload(); }).Tag = new MenuRenderer.DotMark(Theme.ColorOf(c.Category.Color));

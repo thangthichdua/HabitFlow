@@ -19,19 +19,20 @@ public sealed class PlanHabit
     public decimal TargetValue { get; private set; }
     public RecurrenceRule Rule { get; private set; }
     public TimeOnly StartTime { get; private set; }
+    public DateOnly? ScheduleStartDate { get; private set; }
     public int DurationMinutes { get; private set; }
     public int? ReminderMinutesBefore { get; private set; }
 
     public PlanHabit(int habitId, decimal targetValue, RecurrenceRule rule, TimeOnly startTime, int durationMinutes,
-        int? reminderMinutesBefore)
+        int? reminderMinutesBefore, DateOnly? scheduleStartDate = null)
     {
         HabitId = habitId;
         Rule = rule;
-        Reconfigure(targetValue, rule, startTime, durationMinutes, reminderMinutesBefore);
+        Reconfigure(targetValue, rule, startTime, durationMinutes, reminderMinutesBefore, scheduleStartDate);
     }
 
     public void Reconfigure(decimal targetValue, RecurrenceRule rule, TimeOnly startTime, int durationMinutes,
-        int? reminderMinutesBefore)
+        int? reminderMinutesBefore, DateOnly? scheduleStartDate = null)
     {
         if (targetValue <= 0)
             throw new ValidationException(nameof(TargetValue), "Mục tiêu phải lớn hơn 0.");
@@ -47,6 +48,7 @@ public sealed class PlanHabit
         TargetValue = targetValue;
         Rule = rule;
         StartTime = startTime;
+        ScheduleStartDate = scheduleStartDate;
         DurationMinutes = durationMinutes;
         ReminderMinutesBefore = reminderMinutesBefore;
     }
@@ -54,12 +56,13 @@ public sealed class PlanHabit
     public TimeSlot SlotAt(DateTime dueAt, string label) => new(dueAt, dueAt.AddMinutes(DurationMinutes), label);
 
     /// <summary>
-    /// BR01: sinh lượt trong thời hạn kế hoạch, mốc lặp luôn tính từ ngày bắt đầu kế hoạch; notBefore bỏ các lượt
+    /// BR01: mốc lặp là ngày bắt đầu lịch của thói quen (mặc định theo kế hoạch); notBefore bỏ các lượt
     /// trước mốc (kích hoạt kế hoạch bắt đầu trong quá khứ, hoặc cập nhật kế hoạch đang chạy).
     /// </summary>
     public IReadOnlyList<HabitOccurrence> GenerateOccurrences(DateOnly planStart, DateOnly planEnd, DateTime? notBefore = null)
     {
-        var occurrences = Rule.Occurrences(planStart, planEnd, StartTime)
+        ValidateStartDate(ScheduleStartDate, planStart, planEnd);
+        var occurrences = Rule.Occurrences(ScheduleStartDate ?? planStart, planEnd, StartTime)
             .Where(at => notBefore is null || at >= notBefore)
             .Take(MaxOccurrences + 1)
             .Select(at => new HabitOccurrence(Id, at, TargetValue))
@@ -70,7 +73,14 @@ public sealed class PlanHabit
         return occurrences;
     }
 
+    public static void ValidateStartDate(DateOnly? startDate, DateOnly planStart, DateOnly planEnd)
+    {
+        if (startDate < planStart || startDate > planEnd)
+            throw new ValidationException(nameof(ScheduleStartDate),
+                $"Ngày bắt đầu thói quen phải nằm trong thời hạn mục tiêu ({planStart:dd/MM/yyyy} – {planEnd:dd/MM/yyyy}).");
+    }
+
     internal static PlanHabit Restore(int id, int planId, int habitId, decimal targetValue, RecurrenceRule rule,
-        TimeOnly startTime, int durationMinutes, int? reminderMinutesBefore) =>
-        new(habitId, targetValue, rule, startTime, durationMinutes, reminderMinutesBefore) { Id = id, PlanId = planId };
+        TimeOnly startTime, int durationMinutes, int? reminderMinutesBefore, DateOnly? scheduleStartDate = null) =>
+        new(habitId, targetValue, rule, startTime, durationMinutes, reminderMinutesBefore, scheduleStartDate) { Id = id, PlanId = planId };
 }

@@ -11,6 +11,15 @@ internal sealed class UserRepository(DbSession db) : IUserRepository
 
     public User? FindByUsername(string username) => Map(db.QueryFirst<Row>($"{Select} WHERE Username = @username", new { username }));
 
+    public User? FindByRememberToken(string tokenHash) =>
+        Map(db.QueryFirst<Row>($"{Select} WHERE RememberTokenHash = @tokenHash AND IsLocked = 0", new { tokenHash }));
+
+    public void SetRememberToken(int userId, string tokenHash) =>
+        db.Execute("UPDATE Users SET RememberTokenHash = @tokenHash WHERE UserId = @userId", new { userId, tokenHash });
+
+    public void RevokeRememberToken(string tokenHash) =>
+        db.Execute("UPDATE Users SET RememberTokenHash = NULL WHERE RememberTokenHash = @tokenHash", new { tokenHash });
+
     public IReadOnlyList<User> List() => db.Query<Row>($"{Select} ORDER BY Username").Select(r => Map(r)!).ToList();
 
     public void Add(User user) => user.Id = db.Insert(
@@ -22,7 +31,8 @@ internal sealed class UserRepository(DbSession db) : IUserRepository
     public void Update(User user) => db.Execute(
         """
         UPDATE Users SET FullName = @FullName, PasswordHash = @PasswordHash, PasswordSalt = @PasswordSalt,
-               IsLocked = @IsLocked, FailedLoginCount = @FailedLoginCount
+               IsLocked = @IsLocked, FailedLoginCount = @FailedLoginCount,
+               RememberTokenHash = CASE WHEN @IsLocked OR PasswordHash <> @PasswordHash THEN NULL ELSE RememberTokenHash END
         WHERE UserId = @Id
         """, Args(user));
 

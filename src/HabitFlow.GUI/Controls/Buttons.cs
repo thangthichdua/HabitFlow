@@ -145,13 +145,13 @@ public sealed class LinkText : Label
     {
         Text = text;
         Font = Theme.BodyStrong;
-        ForeColor = Theme.Primary;
+        ForeColor = Theme.OnPrimarySoft;
         AutoSize = true;
         Cursor = Cursors.Hand;
         UseMnemonic = false;
         BackColor = Color.Transparent;
-        MouseEnter += (_, _) => ForeColor = Theme.PrimaryHover;
-        MouseLeave += (_, _) => ForeColor = Theme.Primary;
+        MouseEnter += (_, _) => ForeColor = Draw.Shade(Theme.OnPrimarySoft, Theme.IsDark ? 0.12 : -0.12);
+        MouseLeave += (_, _) => ForeColor = Theme.OnPrimarySoft;
     }
 }
 
@@ -162,7 +162,6 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
 
     /// <summary>Đánh dấu mục đang được chọn trong ô chọn (tô nền nhạt cả dòng thay cho dấu check).</summary>
     public const string Current = "current";
-    private static readonly Bitmap Blank = new(Theme.S(14), Theme.S(14));
 
     private MenuRenderer() : base(new Palette()) => RoundedEdges = true;
 
@@ -177,16 +176,26 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
 
     public static ContextMenuStrip Menu()
     {
-        var menu = new ContextMenuStrip { Renderer = Instance, Font = Theme.Body, ShowImageMargin = true, Padding = new Padding(Theme.S(4)), DropShadowEnabled = true };
-        menu.ImageScalingSize = new Size(Theme.S(14), Theme.S(14));
+        var menu = new ContextMenuStrip { Renderer = Instance, Font = Theme.Body, ShowImageMargin = false, Padding = new Padding(Theme.S(4)), DropShadowEnabled = true };
+        menu.Opening += (_, _) =>
+        {
+            var rows = menu.Items.OfType<ToolStripMenuItem>().ToList();
+            if (rows.Count == 0) return;
+            menu.Tag = rows.Any(row => row.Tag is string or DotMark);
+            var width = Math.Max(menu.MinimumSize.Width - menu.Padding.Horizontal,
+                rows.Max(row => TextLeft(row) + Draw.Measure(row.Text, row.Font).Width + Theme.S(12)));
+            foreach (var row in rows)
+            {
+                row.AutoSize = false;
+                row.Size = new Size(width, Theme.S(32));
+            }
+        };
         return menu;
     }
 
     public static ToolStripMenuItem Item(ContextMenuStrip menu, string text, Action action, string? glyph = null, bool danger = false)
     {
-        var item = new ToolStripMenuItem(text.Replace("&", "&&")) { Padding = new Padding(Theme.S(4), Theme.S(6), Theme.S(4), Theme.S(6)), Tag = glyph };
-        if (glyph != null)
-            item.Image = Blank; // giữ chỗ để renderer vẽ icon font vào đó
+        var item = new ToolStripMenuItem(text.Replace("&", "&&")) { Padding = Padding.Empty, Tag = glyph };
         if (danger)
             item.ForeColor = Theme.Danger;
         item.Click += (_, _) => action();
@@ -201,7 +210,7 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
             return;
         Draw.Smooth(e.Graphics);
         var color = current ? (e.Item.Selected ? Theme.Accent.SoftStrong : Theme.PrimarySoft) : Theme.Hover;
-        Draw.Fill(e.Graphics, new RectangleF(Theme.S(4), 1, e.Item.Width - Theme.S(8), e.Item.Height - 2), Theme.S(8), color);
+        Draw.Fill(e.Graphics, new RectangleF(0, 1, e.Item.Width, e.Item.Height - 2), Theme.S(8), color);
     }
 
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
@@ -209,36 +218,35 @@ public sealed class MenuRenderer : ToolStripProfessionalRenderer
     /// <summary>Mục có chấm màu (ô chọn danh mục); Color = null: chừa chỗ để chữ thẳng hàng.</summary>
     public sealed record DotMark(Color? Color);
 
+    private static int TextLeft(ToolStripItem item) => Theme.S(item.Owner?.Tag is true ? 34 : 10);
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        if (e.Item.Tag is DotMark mark)
+        var item = e.Item;
+        var g = e.Graphics;
+        var icon = new Rectangle(Theme.S(10), 0, Theme.S(16), item.Height);
+        if (item.Tag is string glyph)
+            Draw.Glyph(g, glyph, Theme.Icon(9.75f), item.ForeColor == Theme.Danger ? Theme.Danger : Theme.Text2, icon);
+        else if (item.Tag is DotMark { Color: { } color })
         {
-            var g = e.Graphics;
-            var bounds = new Rectangle(Point.Empty, e.Item.Size);
-            var x = Theme.S(16);
-            if (mark.Color is { } color)
-            {
-                Draw.Smooth(g);
-                var s = Theme.S(10f);
-                using var brush = new SolidBrush(color);
-                g.FillEllipse(brush, x, (bounds.Height - s) / 2f, s, s);
-            }
-            Draw.Text(g, e.Text, e.TextFont ?? Theme.Body, Theme.Text,
-                new Rectangle(x + Theme.S(20), 0, bounds.Width - x - Theme.S(28), bounds.Height));
-            return;
+            Draw.Smooth(g);
+            var size = Theme.S(10);
+            using var brush = new SolidBrush(color);
+            g.FillEllipse(brush, icon.Left + (icon.Width - size) / 2f, (icon.Height - size) / 2f, size, size);
         }
-        e.TextColor = e.Item.Enabled ? (e.Item.ForeColor == Theme.Danger ? Theme.Danger : Theme.Text) : Theme.Muted;
-        base.OnRenderItemText(e);
+        var left = TextLeft(item);
+        var fore = !item.Enabled ? Theme.Muted : item.ForeColor == Theme.Danger ? Theme.Danger : Theme.Text;
+        Draw.Text(g, e.Text?.Replace("&&", "&"), e.TextFont ?? Theme.Body, fore,
+            new Rectangle(left, 0, item.Width - left - Theme.S(8), item.Height));
     }
 
     protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
 
-    protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+    protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
     {
-        if (e.Item.Tag is string glyph)
-            Draw.Glyph(e.Graphics, glyph, Theme.Icon(9.75f), e.Item.ForeColor == Theme.Danger ? Theme.Danger : Theme.Text2, e.ImageRectangle);
-        else
-            base.OnRenderItemImage(e);
+        using var pen = new Pen(Theme.Divider);
+        var y = e.Item.Height / 2;
+        e.Graphics.DrawLine(pen, Theme.S(8), y, e.Item.Width - Theme.S(8), y);
     }
 
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)

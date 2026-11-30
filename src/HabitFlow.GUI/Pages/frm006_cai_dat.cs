@@ -12,10 +12,12 @@ namespace HabitFlow.GUI.Pages;
 /// </summary>
 public sealed class frm006_cai_dat : Page
 {
-    private string _section = "profile";
+    private string _section;
+    internal string Section => _section;
 
-    public frm006_cai_dat(AppServices services, frmMain shell) : base(services, shell, "Cài đặt", "Tài khoản, giao diện và thông báo của bạn")
+    public frm006_cai_dat(AppServices services, frmMain shell, string section = "profile") : base(services, shell, "Cài đặt", "Tài khoản, giao diện và thông báo của bạn")
     {
+        _section = section;
     }
 
     private (string Key, string Glyph, string Text)[] Sections => Session.IsAdmin
@@ -109,6 +111,20 @@ public sealed class frm006_cai_dat : Page
     private Control Appearance()
     {
         var card = new SectionCard("Giao diện", "Thay đổi áp dụng ngay và được ghi nhớ cho tài khoản này.", 24);
+        card.Body.Add(new SectionLabel("CHẾ ĐỘ GIAO DIỆN"));
+        var mode = new Segmented("Theo hệ thống", "Sáng", "Tối")
+        {
+            SelectedIndex = Shell.Prefs.ColorMode switch { "light" => 1, "dark" => 2, _ => 0 }
+        };
+        mode.SelectedIndexChanged += (_, _) =>
+        {
+            Shell.Prefs.ColorMode = mode.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "system" };
+            Theme.UseColorMode(Shell.Prefs.ColorMode);
+            Shell.SavePrefs();
+        };
+        var modes = new Panel { Height = mode.Height, BackColor = Theme.Surface };
+        modes.Controls.Add(mode);
+        card.Body.Add(modes);
         card.Body.Add(new SectionLabel("MÀU NHẤN"));
         var accents = new AccentPicker(Shell.Prefs.Accent);
         accents.Changed += (_, key) =>
@@ -255,19 +271,49 @@ public sealed class frm006_cai_dat : Page
     /// <summary>Chọn màu nhấn: ô màu kèm tên, viền khi đang chọn.</summary>
     private sealed class AccentPicker : PaintedControl
     {
+        private readonly int[] _widths = Theme.Accents.Select(a => Theme.S(64) +
+            Math.Max(Draw.Measure(a.Name, Theme.Body).Width, Draw.Measure(a.Name, Theme.BodyStrong).Width)).ToArray();
+        private readonly Rectangle[] _boxes = new Rectangle[Theme.Accents.Length];
         private string _value;
         private int _hover = -1;
 
         public AccentPicker(string value)
         {
             _value = value;
-            Height = Theme.S(64);
+            ArrangeChips();
             Cursor = Cursors.Hand;
         }
 
         public event EventHandler<string>? Changed;
 
-        private RectangleF Box(int i) => new(i * Theme.S(138), Theme.S(2), Theme.S(128), Theme.S(58));
+        private void ArrangeChips()
+        {
+            int gap = Theme.S(10);
+            int columns = _widths.Length;
+            if (_widths.Sum() + gap * (columns - 1) > Width)
+                columns = Width >= 2 * _widths.Max() + gap ? 2 : 1;
+
+            var widths = new int[columns];
+            for (int i = 0; i < _widths.Length; i++)
+                widths[i % columns] = Math.Max(widths[i % columns], _widths[i]);
+
+            int extra = Math.Max(0, (Width - widths.Sum() - gap * (columns - 1)) / columns);
+            int x = 0;
+            for (int i = 0; i < _boxes.Length; i++)
+            {
+                if (i % columns == 0) x = 0;
+                int width = Math.Min(Width, Math.Min(_widths.Max(), widths[i % columns] + extra));
+                _boxes[i] = new Rectangle(x, Theme.S(2) + i / columns * Theme.S(66), width, Theme.S(58));
+                x += width + gap;
+            }
+            Height = _boxes[^1].Bottom + Theme.S(6);
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            if (_widths != null && _boxes != null) ArrangeChips();
+            base.OnSizeChanged(e);
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -276,7 +322,7 @@ public sealed class frm006_cai_dat : Page
             for (var i = 0; i < Theme.Accents.Length; i++)
             {
                 var accent = Theme.Accents[i];
-                var box = Box(i);
+                var box = _boxes[i];
                 var selected = accent.Key == _value;
                 Draw.Fill(g, box, Theme.S(12), selected ? accent.Soft : i == _hover ? Theme.Hover : Theme.Surface);
                 Draw.Stroke(g, box, Theme.S(12), selected ? accent.Primary : Theme.Border, selected ? 1.8f : 1f);
@@ -290,19 +336,24 @@ public sealed class frm006_cai_dat : Page
             }
         }
 
+        private int HitTest(Point point) => Array.FindIndex(_boxes, box => box.Contains(point));
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; Invalidate(); }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            var index = Enumerable.Range(0, Theme.Accents.Length).FirstOrDefault(i => Box(i).Contains(e.Location), -1);
+            var index = HitTest(e.Location);
             if (index != _hover) { _hover = index; Invalidate(); }
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (_hover < 0 || Theme.Accents[_hover].Key == _value)
+            var index = HitTest(e.Location);
+            if (e.Button != MouseButtons.Left || index < 0 || Theme.Accents[index].Key == _value)
                 return;
-            _value = Theme.Accents[_hover].Key;
+            _value = Theme.Accents[index].Key;
             Invalidate();
             Changed?.Invoke(this, _value);
         }

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS Users (
                              CHECK (length(trim(Username)) BETWEEN 3 AND 50),
     PasswordHash     TEXT    NOT NULL,
     PasswordSalt     TEXT    NOT NULL,
+    RememberTokenHash TEXT,
     FullName         TEXT    NOT NULL CHECK (length(trim(FullName)) BETWEEN 1 AND 100),
     Role             TEXT    NOT NULL CHECK (Role IN ('Admin', 'Member')),
     IsLocked         INTEGER NOT NULL DEFAULT 0 CHECK (IsLocked IN (0, 1)),
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS PlanHabits (
     IntervalValue         REAL,
     IntervalUnit          TEXT    CHECK (IntervalUnit IN ('Hour', 'Day', 'Week', 'Month', 'Year')),
     MonthDay              INTEGER CHECK (MonthDay BETWEEN 1 AND 31),
+    ScheduleStartDate     TEXT,                                  -- NULL: bắt đầu cùng mục tiêu
     StartTime             TEXT    NOT NULL,                       -- 'HH:mm'
     DurationMinutes       INTEGER NOT NULL CHECK (DurationMinutes BETWEEN 1 AND 1440),
     ReminderMinutesBefore INTEGER CHECK (ReminderMinutesBefore BETWEEN 0 AND 1440),
@@ -125,4 +127,4 @@ CREATE INDEX IF NOT EXISTS IX_Habits_Category            ON Habits (CategoryId, 
 CREATE INDEX IF NOT EXISTS IX_Plans_User_Status          ON Plans (UserId, Status);
 
 -- Phiên bản lược đồ; SqliteDatabase.Migrate nâng cấp tệp CSDL cũ hơn.
-PRAGMA user_version = 2;
+PRAGMA user_version = 4;
