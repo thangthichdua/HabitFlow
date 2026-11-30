@@ -9,28 +9,28 @@ Mỗi nút lá ứng với một form hoặc một hành động trên form (che
 ```
 HabitFlow
 ├── F1 Quản trị hệ thống
-│   ├── F1.1 Đăng nhập / đăng xuất / tạo tài khoản ........ frm000_dang_nhap
-│   ├── F1.2 Quản lý tài khoản (Admin) ...................... frm006_ht_tai_khoan
-│   └── F1.3 Hồ sơ, đổi mật khẩu ............................ frm007_ht_ho_so
+│   ├── F1.1 Đăng nhập / đăng xuất / tự đăng ký ............ frm000_dang_nhap
+│   ├── F1.2 Quản lý tài khoản (Admin) ...................... frm007_tai_khoan + dlg006_tai_khoan
+│   └── F1.3 Hồ sơ, đổi mật khẩu, giao diện, thông báo ...... frm006_cai_dat
 ├── F2 Quản lý danh mục
-│   ├── F2.1 Danh mục thói quen (tự tạo, tự sắp xếp) ........ frm001_dm_danh_muc_thoi_quen (Master)
-│   └── F2.2 Thói quen (chọn / tạo nhanh danh mục) .......... frm001_dm_danh_muc_thoi_quen (Detail)
-├── F3 Quản lý kế hoạch
-│   ├── F3.1 Lập kế hoạch, cấu hình lịch lặp ................ frm002_nv_lap_ke_hoach
-│   ├── F3.2 Kích hoạt kế hoạch (sinh lịch) ................. frm002 – nút Kích hoạt
-│   ├── F3.3 Cập nhật kế hoạch đang chạy .................... frm002 – nút Cập nhật
-│   └── F3.4 Hoàn tất / hủy kế hoạch ........................ frm002 – nút Hoàn tất, Hủy
+│   ├── F2.1 Danh mục thói quen (tự tạo, tự sắp xếp) ........ dlg002_danh_muc (mở từ frm002)
+│   └── F2.2 Thói quen (icon, mô tả, danh mục, lưu trữ) ..... frm002_thoi_quen + dlg001_thoi_quen + dlg004_chi_tiet_thoi_quen
+├── F3 Quản lý mục tiêu (kế hoạch)
+│   ├── F3.1 Lập mục tiêu, ưu tiên, cấu hình lịch lặp ....... frm003_muc_tieu + dlg003_muc_tieu + dlg005_lich_thoi_quen
+│   ├── F3.2 Kích hoạt mục tiêu (sinh lịch) ................. dlg003 – nút Kích hoạt
+│   ├── F3.3 Cập nhật mục tiêu đang chạy .................... dlg003 – nút Lưu thay đổi (hoặc đặt lịch từ dlg001)
+│   └── F3.4 Hoàn tất / hủy mục tiêu ........................ dlg003 / menu thẻ mục tiêu
 ├── F4 Theo dõi thực hiện
-│   ├── F4.1 Ghi nhật ký ngày (có thưởng sớm) ............... frm003_nv_nhat_ky_ngay
-│   ├── F4.2 Tra cứu lịch và lịch sử ........................ frm004_nv_tra_cuu_lich
-│   ├── F4.3 Nhắc trước giờ thực hiện ....................... thông báo khay hệ thống (shell)
-│   └── F4.4 Lịch biểu dạng thời khóa biểu (tuần / tháng) .... frm008_nv_lich_bieu
+│   ├── F4.1 Ghi nhật ký ngày (một chạm, ghi bù, ghi chú) .... frm001_tong_quan – "Việc hôm nay" + "Ghi chú hôm nay"
+│   ├── F4.2 Tra cứu lịch và lịch sử ........................ frm005_thong_ke – bảng "Lịch sử"; dlg004 – lịch sử từng thói quen
+│   ├── F4.3 Nhắc trước giờ thực hiện ....................... frmMain – thông báo Windows + toast (bật/tắt ở frm006)
+│   └── F4.4 Lịch dạng ngày / tuần / tháng ................... frm004_lich
 └── F5 Báo cáo thống kê
-    ├── F5.1 Dashboard hôm nay .............................. frm005_bc_dashboard – tab Hôm nay
-    ├── F5.2 BC kế hoạch và thực hiện theo tuần/tháng ....... frm005 – tab R1
-    ├── F5.3 BC mức duy trì thói quen ....................... frm005 – tab R2
-    ├── F5.4 BC lượt chưa hoàn thành ........................ frm005 – tab R3
-    └── F5.5 Xuất Excel / PDF ............................... frm005 – nút Xuất
+    ├── F5.1 Dashboard hôm nay .............................. frm001_tong_quan
+    ├── F5.2 BC kế hoạch và thực hiện theo tuần/tháng ....... frm005_thong_ke – bảng R1
+    ├── F5.3 BC mức duy trì thói quen ....................... frm005_thong_ke – bảng R2 + "Duy trì tốt nhất / Hay bỏ lỡ"
+    ├── F5.4 BC lượt chưa hoàn thành ........................ frm005_thong_ke – bảng R3
+    └── F5.5 Xuất Excel / PDF ............................... frm005_thong_ke – nút Xuất báo cáo (IReportExporter)
 ```
 
 ## 2. Use case
@@ -83,7 +83,7 @@ Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp ph�
 - **n–n có thuộc tính 2:** `DailyJournals` ↔ `HabitOccurrences` qua `JournalEntries` (kết quả thực tế, thời điểm ghi). Một lượt có thể được ghi ở nhật ký ngày của nó rồi ghi bù/sửa ở nhật ký ngày sau; bản ghi mới nhất là kết quả hiệu lực, các bản cũ là vết lịch sử.
 - Thuộc tính lịch sử: `HabitOccurrences.TargetSnapshot` (giống `DonGiaBan` trong `ChiTietHoaDon`).
 
-## 6. Form và wireframe (đã duyệt D1)
+## 6. Form và wireframe (đã duyệt D1; giao diện làm lại theo phong cách Notion/Habitify ngày 30/11/2026 – xem docs/ui/DesignSystem.md)
 
 Luồng người dùng mới: **Tạo tài khoản → Danh mục → Thói quen → Kế hoạch → Kích hoạt → Nhật ký hằng ngày → Dashboard.**
 

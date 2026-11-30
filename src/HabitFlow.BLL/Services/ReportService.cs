@@ -109,6 +109,7 @@ public sealed class ReportService(IUnitOfWorkFactory unitOfWork, IClock clock)
                 var schedules = plans
                     .SelectMany(p => p.Habits.Where(ph => ph.HabitId == h.Id).Select(ph => new HabitSchedule(p.Id, p.Name, p.Status,
                         Frequency(ph.Rule), ph.StartTime, ph.DurationMinutes, ph.ReminderMinutesBefore, ph.TargetValue)))
+                    .OrderBy(s => s.PlanStatus == PlanStatus.Active ? 0 : 1)
                     .ToList();
                 return new HabitBoardItem(h, categories[h.CategoryId], schedules,
                     occurrences.Where(r => r.Occurrence.DueDate == today).OrderBy(r => r.Occurrence.DueAt).ToList(),
