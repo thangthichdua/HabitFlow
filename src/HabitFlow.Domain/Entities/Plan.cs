@@ -25,12 +25,14 @@ public sealed class Plan
     public DateOnly StartDate { get; private set; }
     public DateOnly EndDate { get; private set; }
     public PlanStatus Status { get; private set; }
+    public PlanPriority Priority { get; private set; } = PlanPriority.Medium;
     public IReadOnlyList<PlanHabit> Habits => _habits.AsReadOnly();
 
-    public Plan(int userId, string name, DateOnly startDate, DateOnly endDate, string? note = null)
+    public Plan(int userId, string name, DateOnly startDate, DateOnly endDate, string? note = null, PlanPriority priority = PlanPriority.Medium)
     {
         UserId = userId;
         Status = PlanStatus.Draft;
+        Priority = ValidPriority(priority);
         (Name, Note) = ValidText(name, note);
         (StartDate, EndDate) = ValidPeriod(startDate, endDate);
     }
@@ -39,6 +41,12 @@ public sealed class Plan
     {
         EnsureEditable();
         (Name, Note) = ValidText(name, note);
+    }
+
+    public void SetPriority(PlanPriority priority)
+    {
+        EnsureEditable();
+        Priority = ValidPriority(priority);
     }
 
     /// <summary>Thời hạn chỉ đổi được khi còn Nháp vì lịch đã sinh phụ thuộc vào nó.</summary>
@@ -101,9 +109,9 @@ public sealed class Plan
             .ToList();
 
     internal static Plan Restore(int id, int userId, string name, string? note, DateOnly startDate, DateOnly endDate,
-        PlanStatus status, IEnumerable<PlanHabit> habits)
+        PlanStatus status, IEnumerable<PlanHabit> habits, PlanPriority priority = PlanPriority.Medium)
     {
-        var plan = new Plan(userId, name, startDate, endDate, note) { Id = id, Status = status };
+        var plan = new Plan(userId, name, startDate, endDate, note, priority) { Id = id, Status = status };
         plan._habits.AddRange(habits);
         return plan;
     }
@@ -114,6 +122,10 @@ public sealed class Plan
             throw new InvalidStateTransitionException(Status, target);
         Status = target;
     }
+
+    private static PlanPriority ValidPriority(PlanPriority priority) => Enum.IsDefined(priority)
+        ? priority
+        : throw new ValidationException(nameof(Priority), "Mức ưu tiên không hợp lệ.");
 
     private static (string, string?) ValidText(string name, string? note) =>
         (Text.Required(name, nameof(Name), "Tên kế hoạch", 100), Text.Optional(note, nameof(Note), "Ghi chú", 500));

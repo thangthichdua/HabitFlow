@@ -44,6 +44,13 @@ public static class Text
         _ => status.ToString()
     };
 
+    public static string ToVietnamese(this PlanPriority priority) => priority switch
+    {
+        PlanPriority.High => "Cao",
+        PlanPriority.Low => "Thấp",
+        _ => "Trung bình",
+    };
+
     public static string ToVietnamese(this OccurrenceStatus status) => status switch
     {
         OccurrenceStatus.Pending => "Chờ",

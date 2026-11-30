@@ -93,7 +93,7 @@ internal sealed class CategoryRepository(DbSession db) : ICategoryRepository
 
 internal sealed class HabitRepository(DbSession db) : IHabitRepository
 {
-    private const string Select = "SELECT HabitId, UserId, CategoryId, Name, Unit, DefaultTarget, IsArchived, CreatedAt FROM Habits";
+    private const string Select = "SELECT HabitId, UserId, CategoryId, Name, Unit, DefaultTarget, IsArchived, CreatedAt, Icon, Description FROM Habits";
 
     public IReadOnlyList<Habit> ListByUser(int userId) =>
         db.Query<Row>($"{Select} WHERE UserId = @userId ORDER BY Name", new { userId }).Select(Map).ToList();
@@ -106,23 +106,30 @@ internal sealed class HabitRepository(DbSession db) : IHabitRepository
 
     public void Add(Habit h) => h.Id = db.Insert(
         """
-        INSERT INTO Habits (UserId, CategoryId, Name, Unit, DefaultTarget, IsArchived, CreatedAt)
-        VALUES (@UserId, @CategoryId, @Name, @Unit, @DefaultTarget, @IsArchived, @CreatedAt)
+        INSERT INTO Habits (UserId, CategoryId, Name, Unit, DefaultTarget, IsArchived, CreatedAt, Icon, Description)
+        VALUES (@UserId, @CategoryId, @Name, @Unit, @DefaultTarget, @IsArchived, @CreatedAt, @Icon, @Description)
         """, Args(h));
 
     public void Update(Habit h) => db.Execute(
         """
-        UPDATE Habits SET CategoryId = @CategoryId, Name = @Name, Unit = @Unit, DefaultTarget = @DefaultTarget, IsArchived = @IsArchived
+        UPDATE Habits SET CategoryId = @CategoryId, Name = @Name, Unit = @Unit, DefaultTarget = @DefaultTarget, IsArchived = @IsArchived,
+               Icon = @Icon, Description = @Description
         WHERE HabitId = @Id
         """, Args(h));
 
+    public bool IsUsed(int habitId) =>
+        db.QueryFirst<long>("SELECT COUNT(*) FROM PlanHabits WHERE HabitId = @habitId", new { habitId }) > 0;
+
+    public void Delete(int habitId) => db.Execute("DELETE FROM Habits WHERE HabitId = @habitId", new { habitId });
+
     private static object Args(Habit h) => new
     {
-        h.Id, h.UserId, h.CategoryId, h.Name, h.Unit, h.DefaultTarget, h.IsArchived, CreatedAt = Sql.Text(h.CreatedAt)
+        h.Id, h.UserId, h.CategoryId, h.Name, h.Unit, h.DefaultTarget, h.IsArchived, CreatedAt = Sql.Text(h.CreatedAt), h.Icon, h.Description
     };
 
     private static Habit Map(Row r) =>
-        Habit.Restore(r.HabitId, r.UserId, r.CategoryId, r.Name, r.Unit, r.DefaultTarget, r.IsArchived, Sql.DateTimeOf(r.CreatedAt));
+        Habit.Restore(r.HabitId, r.UserId, r.CategoryId, r.Name, r.Unit, r.DefaultTarget, r.IsArchived, Sql.DateTimeOf(r.CreatedAt),
+            r.Icon, r.Description);
 
     private sealed class Row
     {
@@ -134,5 +141,7 @@ internal sealed class HabitRepository(DbSession db) : IHabitRepository
         public decimal DefaultTarget { get; init; }
         public bool IsArchived { get; init; }
         public string CreatedAt { get; init; } = "";
+        public string Icon { get; init; } = Habit.DefaultIcon;
+        public string? Description { get; init; }
     }
 }

@@ -44,11 +44,34 @@ public sealed class SqliteDatabase
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         using var connection = Open();
         if (connection.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Users'") > 0)
+        {
+            Migrate(connection);
             return false;
+        }
         using var stream = typeof(SqliteDatabase).Assembly.GetManifestResourceStream("HabitFlow.schema.sql")!;
         using var reader = new StreamReader(stream);
         connection.Execute(reader.ReadToEnd());
         return true;
+    }
+
+    public const int SchemaVersion = 2;
+
+    /// <summary>Nâng cấp tệp CSDL tạo bởi phiên bản cũ: thêm cột, giữ nguyên dữ liệu (một transaction).</summary>
+    private static void Migrate(SqliteConnection connection)
+    {
+        if (connection.ExecuteScalar<long>("PRAGMA user_version") >= SchemaVersion)
+            return;
+        using var transaction = connection.BeginTransaction();
+        bool Has(string table, string column) =>
+            connection.ExecuteScalar<long>($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = @column", new { column }, transaction) > 0;
+        if (!Has("Habits", "Icon"))
+            connection.Execute("ALTER TABLE Habits ADD COLUMN Icon TEXT NOT NULL DEFAULT 'star' CHECK (length(Icon) BETWEEN 1 AND 30)", transaction: transaction);
+        if (!Has("Habits", "Description"))
+            connection.Execute("ALTER TABLE Habits ADD COLUMN Description TEXT CHECK (Description IS NULL OR length(Description) <= 200)", transaction: transaction);
+        if (!Has("Plans", "Priority"))
+            connection.Execute("ALTER TABLE Plans ADD COLUMN Priority TEXT NOT NULL DEFAULT 'Medium' CHECK (Priority IN ('Low', 'Medium', 'High'))", transaction: transaction);
+        connection.Execute($"PRAGMA user_version = {SchemaVersion}", transaction: transaction);
+        transaction.Commit();
     }
 }
 

@@ -48,32 +48,34 @@ public sealed class DemoDataSeeder(IUnitOfWorkFactory unitOfWork, IPasswordHashe
         // ---- anna: người dùng chính của demo ----
         clock.Now = At(2026, 8, 25, 20);
         var anna = auth.Register("anna", "Nguyễn Thị An", AnnaPassword, AnnaPassword);
-        var health = categories.Create(anna, "Sức khỏe", "#2E7D32");
-        var study = categories.Create(anna, "Học tập", "#1565C0");
-        var mind = categories.Create(anna, "Tinh thần", "#6A1B9A");
-        var run = habits.Create(anna, health.Id, "Chạy bộ", "phút", 30);
-        var water = habits.Create(anna, health.Id, "Uống nước", "ly", 8);
-        var read = habits.Create(anna, study.Id, "Đọc sách", "trang", 20);
-        var english = habits.Create(anna, study.Id, "Học tiếng Anh", "phút", 30);
-        var meditate = habits.Create(anna, mind.Id, "Thiền", "phút", 10);
+        var health = categories.Create(anna, "Sức khỏe", "#2FA66A");
+        var study = categories.Create(anna, "Học tập", "#3B82F6");
+        var mind = categories.Create(anna, "Tinh thần", "#8B5CF6");
+        var run = habits.Create(anna, health.Id, "Chạy bộ", "phút", 30, "run", "Chạy nhẹ buổi sáng để tỉnh táo cả ngày");
+        var water = habits.Create(anna, health.Id, "Uống nước", "ly", 8, "water", "Đủ 8 ly mỗi ngày");
+        var read = habits.Create(anna, study.Id, "Đọc sách", "trang", 20, "book", "Đọc trước khi ngủ, không dùng điện thoại");
+        var english = habits.Create(anna, study.Id, "Học tiếng Anh", "phút", 30, "language", "Luyện nghe và từ vựng cho kỳ thi IELTS");
+        var meditate = habits.Create(anna, mind.Id, "Thiền", "phút", 10, "yoga", "Thở sâu, thả lỏng sau một ngày làm việc");
         habits.SetArchived(anna, water.Id, true);
 
         clock.Now = At(2026, 8, 28, 21);
         var autumn = plans.SaveDraft(anna, new PlanInput(null, "Khởi động mùa thu", Day(2026, 9, 1), Day(2026, 10, 31),
             "Tạo nền: chạy bộ buổi sáng, thiền buổi tối",
-            [Every(run.Id, 30, 1, IntervalUnit.Day, 6, 0, 30, 15), Every(meditate.Id, 10, 1, IntervalUnit.Day, 22, 0, 10, 10)]));
+            [Every(run.Id, 30, 1, IntervalUnit.Day, 6, 0, 30, 15), Every(meditate.Id, 10, 1, IntervalUnit.Day, 22, 0, 10, 10)],
+            PlanPriority.Medium));
         clock.Now = At(2026, 9, 1, 5);
         plans.Activate(anna, autumn);
 
         clock.Now = At(2026, 10, 30, 20);
-        var yearEnd = plans.SaveDraft(anna, new PlanInput(null, "Tăng tốc cuối năm", Day(2026, 11, 1), Day(2026, 12, 31), null,
+        var yearEnd = plans.SaveDraft(anna, new PlanInput(null, "Tăng tốc cuối năm", Day(2026, 11, 1), Day(2026, 12, 31),
+            "Giữ thể lực và tăng tốc tiếng Anh trước kỳ thi tháng 1",
         [
             Weekly(run.Id, 30, MonWedFri, 6, 0, 30, 15),
             Every(read.Id, 20, 1, IntervalUnit.Day, 21, 0, 45, 10),
             Every(english.Id, 30, 1.5m, IntervalUnit.Day, 7, 0, 30, null)
-        ]));
+        ], PlanPriority.High));
         var challenge = plans.SaveDraft(anna, new PlanInput(null, "Thử thách thiền 21 ngày", Day(2026, 11, 1), Day(2026, 11, 21), null,
-            [Every(meditate.Id, 15, 1, IntervalUnit.Day, 5, 30, 15, null)]));
+            [Every(meditate.Id, 15, 1, IntervalUnit.Day, 5, 30, 15, null)], PlanPriority.Low));
         clock.Now = At(2026, 11, 1, 5);
         plans.Activate(anna, yearEnd);
         plans.Activate(anna, challenge);
@@ -83,7 +85,7 @@ public sealed class DemoDataSeeder(IUnitOfWorkFactory unitOfWork, IPasswordHashe
         [
             Weekly(run.Id, 35, TueThuSat, 6, 0, 35, 15),
             new PlanHabitInput(meditate.Id, 15, new RecurrenceSpec(MonthlyDayRecurrence.KindKey, MonthDay: 1), new TimeOnly(7, 30), 15, null)
-        ]));
+        ], PlanPriority.Medium));
 
         events.Add((At(2026, 10, 31, 23, 30), () => plans.Complete(anna, autumn)));
         events.Add((At(2026, 11, 10, 12), () => plans.Cancel(anna, challenge)));
@@ -93,8 +95,8 @@ public sealed class DemoDataSeeder(IUnitOfWorkFactory unitOfWork, IPasswordHashe
         // ---- binh: hồ sơ thứ hai, dùng để chứng minh dữ liệu cô lập theo UserId ----
         clock.Now = At(2026, 11, 14, 19);
         var binh = auth.Register("binh", "Trần Văn Bình", BinhPassword, BinhPassword);
-        var work2 = categories.Create(binh, "Công việc", "#EF6C00");
-        var planning = habits.Create(binh, work2.Id, "Lập kế hoạch ngày", "lần", 1);
+        var work2 = categories.Create(binh, "Công việc", "#F59E0B");
+        var planning = habits.Create(binh, work2.Id, "Lập kế hoạch ngày", "lần", 1, "target", "Viết 3 việc quan trọng nhất mỗi sáng");
         var discipline = plans.SaveDraft(binh, new PlanInput(null, "Kỷ luật công việc", Day(2026, 11, 15), Day(2026, 12, 31), null,
             [Every(planning.Id, 1, 1, IntervalUnit.Day, 8, 0, 15, 5)]));
         clock.Now = At(2026, 11, 15, 7);

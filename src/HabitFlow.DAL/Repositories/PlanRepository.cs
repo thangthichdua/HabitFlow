@@ -6,7 +6,7 @@ namespace HabitFlow.DAL;
 /// <summary>Lưu aggregate Plan: Plans + PlanHabits + PlanHabitWeekdays. Đọc 3 truy vấn cho mọi kế hoạch (không N+1).</summary>
 internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) : IPlanRepository
 {
-    private const string SelectPlans = "SELECT PlanId, UserId, Name, Note, StartDate, EndDate, Status FROM Plans";
+    private const string SelectPlans = "SELECT PlanId, UserId, Name, Note, StartDate, EndDate, Status, Priority FROM Plans";
 
     public IReadOnlyList<Plan> ListByUser(int userId) =>
         Load(db.Query<PlanRow>($"{SelectPlans} WHERE UserId = @userId ORDER BY StartDate DESC, PlanId DESC", new { userId }));
@@ -18,8 +18,8 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
     {
         plan.Id = db.Insert(
             """
-            INSERT INTO Plans (UserId, Name, Note, StartDate, EndDate, Status, CreatedAt, UpdatedAt)
-            VALUES (@UserId, @Name, @Note, @StartDate, @EndDate, @Status, @Stamp, @Stamp)
+            INSERT INTO Plans (UserId, Name, Note, StartDate, EndDate, Status, Priority, CreatedAt, UpdatedAt)
+            VALUES (@UserId, @Name, @Note, @StartDate, @EndDate, @Status, @Priority, @Stamp, @Stamp)
             """, Args(plan));
         foreach (var planHabit in plan.Habits)
             Insert(plan.Id, planHabit);
@@ -29,7 +29,7 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
     {
         db.Execute(
             """
-            UPDATE Plans SET Name = @Name, Note = @Note, StartDate = @StartDate, EndDate = @EndDate, Status = @Status, UpdatedAt = @Stamp
+            UPDATE Plans SET Name = @Name, Note = @Note, StartDate = @StartDate, EndDate = @EndDate, Status = @Status, Priority = @Priority, UpdatedAt = @Stamp
             WHERE PlanId = @Id
             """, Args(plan));
         var keep = plan.Habits.Where(h => h.Id > 0).Select(h => h.Id).ToList();
@@ -87,13 +87,13 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
                 h.IntervalUnit is null ? null : Sql.EnumOf<IntervalUnit>(h.IntervalUnit), h.MonthDay, weekdays[h.PlanHabitId].ToList())),
             Sql.TimeOf(h.StartTime), h.DurationMinutes, h.ReminderMinutesBefore));
         return plans.Select(p => Plan.Restore(p.PlanId, p.UserId, p.Name, p.Note, Sql.DateOf(p.StartDate), Sql.DateOf(p.EndDate),
-            Sql.EnumOf<PlanStatus>(p.Status), habitsByPlan[p.PlanId])).ToList();
+            Sql.EnumOf<PlanStatus>(p.Status), habitsByPlan[p.PlanId], Sql.EnumOf<PlanPriority>(p.Priority))).ToList();
     }
 
     private static object Args(Plan p) => new
     {
         p.Id, p.UserId, p.Name, p.Note, StartDate = Sql.Text(p.StartDate), EndDate = Sql.Text(p.EndDate),
-        Status = p.Status.ToString(), Stamp = Sql.Text(DateTime.Now)
+        Status = p.Status.ToString(), Priority = p.Priority.ToString(), Stamp = Sql.Text(DateTime.Now)
     };
 
     private static object HabitArgs(int planId, PlanHabit h)
@@ -115,6 +115,7 @@ internal sealed class PlanRepository(DbSession db, RecurrenceRuleFactory rules) 
         public string StartDate { get; init; } = "";
         public string EndDate { get; init; } = "";
         public string Status { get; init; } = "";
+        public string Priority { get; init; } = nameof(PlanPriority.Medium);
     }
 
     private sealed class HabitRow

@@ -16,7 +16,8 @@ public sealed record PlanInput(
     DateOnly StartDate,
     DateOnly EndDate,
     string? Note,
-    IReadOnlyList<PlanHabitInput> Habits);
+    IReadOnlyList<PlanHabitInput> Habits,
+    PlanPriority Priority = PlanPriority.Medium);
 
 /// <summary>Kết quả xem trước để Form cảnh báo trùng lịch ngay khi đang nhập (BR02 lớp UI).</summary>
 public sealed record SchedulePreview(int OccurrenceCount, IReadOnlyList<DateTime> FirstOccurrences, string? ConflictMessage);
@@ -52,13 +53,14 @@ public sealed class PlanService(IUnitOfWorkFactory unitOfWork, IClock clock, Rec
             if (plan.Status != PlanStatus.Draft)
                 throw new BusinessRuleException("BR08", "Kế hoạch đang chạy phải dùng chức năng Cập nhật.");
             plan.Rename(input.Name, input.Note);
+            plan.SetPriority(input.Priority);
             plan.ChangePeriod(input.StartDate, input.EndDate);
             Sync(plan, input, canRemove: _ => true);
             work.Plans.Update(plan);
         }
         else
         {
-            plan = new Plan(session.UserId, input.Name, input.StartDate, input.EndDate, input.Note);
+            plan = new Plan(session.UserId, input.Name, input.StartDate, input.EndDate, input.Note, input.Priority);
             Sync(plan, input, canRemove: _ => true);
             work.Plans.Add(plan);
         }
@@ -113,6 +115,7 @@ public sealed class PlanService(IUnitOfWorkFactory unitOfWork, IClock clock, Rec
         if (input.StartDate != plan.StartDate || input.EndDate != plan.EndDate)
             plan.ChangePeriod(input.StartDate, input.EndDate);
         plan.Rename(input.Name, input.Note);
+        plan.SetPriority(input.Priority);
         LoadHabits(work, session, input);
         Sync(plan, input,
             canRemove: planHabit => work.Occurrences.CountRecorded(planHabit.Id) == 0);
@@ -130,6 +133,40 @@ public sealed class PlanService(IUnitOfWorkFactory unitOfWork, IClock clock, Rec
         EnsureNoConflict(work, session, plan, schedule, kept);
         work.Occurrences.AddRange(schedule.Select(s => s.Occurrence));
         work.Commit();
+    }
+
+    /// <summary>Dạng nhập của một kế hoạch đã lưu (để form sửa rồi gửi lại).</summary>
+    public static PlanInput ToInput(Plan plan) => new(plan.Id, plan.Name, plan.StartDate, plan.EndDate, plan.Note,
+        plan.Habits.Select(h => new PlanHabitInput(h.HabitId, h.TargetValue, h.Rule.ToSpec(), h.StartTime, h.DurationMinutes,
+            h.ReminderMinutesBefore)).ToList(), plan.Priority);
+
+    /// <summary>
+    /// Đặt (hoặc đổi) lịch của một thói quen trong kế hoạch: Nháp thì lưu nháp, Đang chạy thì đi qua UC04
+    /// (giữ lịch sử, sinh lại lượt tương lai). Dùng cho thao tác "đặt lịch" ngay trong form thói quen.
+    /// </summary>
+    public void ScheduleHabit(UserSession session, int planId, PlanHabitInput schedule)
+    {
+        var plan = Get(session, planId);
+        var input = ToInput(plan);
+        var habits = input.Habits.Where(h => h.HabitId != schedule.HabitId).Append(schedule).ToList();
+        Save(session, plan.Status, input with { Habits = habits });
+    }
+
+    public void UnscheduleHabit(UserSession session, int planId, int habitId)
+    {
+        var plan = Get(session, planId);
+        var input = ToInput(plan);
+        Save(session, plan.Status, input with { Habits = input.Habits.Where(h => h.HabitId != habitId).ToList() });
+    }
+
+    private void Save(UserSession session, PlanStatus status, PlanInput input)
+    {
+        if (status == PlanStatus.Draft)
+            SaveDraft(session, input);
+        else if (status == PlanStatus.Active)
+            UpdateActive(session, input);
+        else
+            throw new BusinessRuleException("BR08", $"Mục tiêu đã {status.ToVietnamese().ToLowerInvariant()}, không thể đổi lịch.");
     }
 
     public void Complete(UserSession session, int planId) => Close(session, planId, plan => plan.Complete());

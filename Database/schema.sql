@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS Habits (
     Unit          TEXT    NOT NULL CHECK (length(trim(Unit)) BETWEEN 1 AND 20),
     DefaultTarget REAL    NOT NULL CHECK (DefaultTarget > 0),
     IsArchived    INTEGER NOT NULL DEFAULT 0 CHECK (IsArchived IN (0, 1)),
+    Icon          TEXT    NOT NULL DEFAULT 'star' CHECK (length(Icon) BETWEEN 1 AND 30),
+    Description   TEXT    CHECK (Description IS NULL OR length(Description) <= 200),
     CreatedAt     TEXT    NOT NULL,
     UNIQUE (UserId, Name),
     -- BR09: thói quen chỉ thuộc danh mục của chính chủ; không xóa được danh mục còn thói quen.
@@ -49,6 +51,7 @@ CREATE TABLE IF NOT EXISTS Plans (
     Status    TEXT    NOT NULL DEFAULT 'Draft'
                       CHECK (Status IN ('Draft', 'Active', 'Completed', 'Cancelled')),
     Note      TEXT,
+    Priority  TEXT    NOT NULL DEFAULT 'Medium' CHECK (Priority IN ('Low', 'Medium', 'High')),
     CreatedAt TEXT    NOT NULL,
     UpdatedAt TEXT    NOT NULL,
     CHECK (EndDate >= StartDate)
@@ -120,3 +123,6 @@ CREATE INDEX IF NOT EXISTS IX_JournalEntries_Occurrence  ON JournalEntries (Occu
 CREATE INDEX IF NOT EXISTS IX_PlanHabits_Habit           ON PlanHabits (HabitId);
 CREATE INDEX IF NOT EXISTS IX_Habits_Category            ON Habits (CategoryId, UserId);
 CREATE INDEX IF NOT EXISTS IX_Plans_User_Status          ON Plans (UserId, Status);
+
+-- Phiên bản lược đồ; SqliteDatabase.Migrate nâng cấp tệp CSDL cũ hơn.
+PRAGMA user_version = 2;
