@@ -91,25 +91,30 @@ public sealed class HabitService(IUnitOfWorkFactory unitOfWork, IClock clock)
         return work.Habits.ListByUser(session.UserId);
     }
 
-    public Habit Create(UserSession session, int categoryId, string name, string unit, decimal defaultTarget)
+    public Habit Create(UserSession session, int categoryId, string name, string unit, decimal defaultTarget,
+        string? icon = null, string? description = null)
     {
         Access.RequireMember(session);
         using var work = unitOfWork.Begin();
         var category = CategoryService.Load(work, session, categoryId);
         EnsureUniqueName(work, session, name, exceptId: null);
-        var habit = new Habit(category, name, unit, defaultTarget, clock.Now);
+        var habit = new Habit(category, name, unit, defaultTarget, clock.Now, icon, description);
         work.Habits.Add(habit);
         work.Commit();
         return habit;
     }
 
-    public void Update(UserSession session, int habitId, int categoryId, string name, string unit, decimal defaultTarget)
+    /// <summary>icon = null: giữ nguyên biểu tượng và mô tả.</summary>
+    public void Update(UserSession session, int habitId, int categoryId, string name, string unit, decimal defaultTarget,
+        string? icon = null, string? description = null)
     {
         Access.RequireMember(session);
         using var work = unitOfWork.Begin();
         var habit = Load(work, session, habitId);
         EnsureUniqueName(work, session, name, habitId);
         habit.Update(name, unit, defaultTarget);
+        if (icon != null)
+            habit.Describe(icon, description);
         habit.MoveTo(CategoryService.Load(work, session, categoryId));
         work.Habits.Update(habit);
         work.Commit();
@@ -123,6 +128,18 @@ public sealed class HabitService(IUnitOfWorkFactory unitOfWork, IClock clock)
         if (archived) habit.Archive();
         else habit.Unarchive();
         work.Habits.Update(habit);
+        work.Commit();
+    }
+
+    /// <summary>Chỉ xóa được thói quen chưa từng đưa vào kế hoạch; đã có lịch/lịch sử thì phải lưu trữ (giữ BR07).</summary>
+    public void Delete(UserSession session, int habitId)
+    {
+        Access.RequireMember(session);
+        using var work = unitOfWork.Begin();
+        var habit = Load(work, session, habitId);
+        if (work.Habits.IsUsed(habit.Id))
+            throw new BusinessRuleException("BR07", "Thói quen đã có lịch hoặc lịch sử trong mục tiêu, không thể xóa. Hãy lưu trữ để ẩn nó.");
+        work.Habits.Delete(habit.Id);
         work.Commit();
     }
 

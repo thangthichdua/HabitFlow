@@ -63,7 +63,18 @@ public sealed class JournalService(IUnitOfWorkFactory unitOfWork, IClock clock)
     /// UC05 – giao dịch phức hợp: DailyJournals + JournalEntries + trạng thái/điểm thưởng của HabitOccurrences
     /// trong một transaction; lỗi ở bất kỳ dòng nào thì không dòng nào được lưu.
     /// </summary>
-    public void SaveToday(UserSession session, string? note, IReadOnlyList<JournalEntryInput> entries)
+    public void SaveToday(UserSession session, string? note, IReadOnlyList<JournalEntryInput> entries) =>
+        Save(session, entries, journal => journal.EditNote(note, clock.Now));
+
+    /// <summary>Ghi nhanh một lượt (một lần nhấn trên giao diện); ghi chú của nhật ký giữ nguyên.</summary>
+    public void Record(UserSession session, int occurrenceId, decimal actualValue) =>
+        Save(session, [new JournalEntryInput(occurrenceId, actualValue)], _ => { });
+
+    /// <summary>Chỉ cập nhật ghi chú của nhật ký hôm nay.</summary>
+    public void SaveNote(UserSession session, string? note) =>
+        Save(session, [], journal => journal.EditNote(note, clock.Now));
+
+    private void Save(UserSession session, IReadOnlyList<JournalEntryInput> entries, Action<DailyJournal> editNote)
     {
         Access.RequireMember(session);
         var now = clock.Now;
@@ -77,7 +88,7 @@ public sealed class JournalService(IUnitOfWorkFactory unitOfWork, IClock clock)
             Access.Owned(work.Plans.FindById(planId), p => p.UserId, session, "kế hoạch").EnsureAcceptsResults();
 
         var journal = work.Journals.FindByDate(session.UserId, today) ?? new DailyJournal(session.UserId, today);
-        journal.EditNote(note, now);
+        editNote(journal);
         foreach (var entry in entries)
         {
             var occurrence = records[entry.OccurrenceId].Occurrence;

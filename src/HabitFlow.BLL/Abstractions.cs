@@ -62,6 +62,9 @@ public interface IHabitRepository
     Habit? FindById(int id);
     void Add(Habit habit);
     void Update(Habit habit);
+    /// <summary>Thói quen đã nằm trong ít nhất một kế hoạch (có lịch hoặc lịch sử).</summary>
+    bool IsUsed(int habitId);
+    void Delete(int habitId);
 }
 
 public interface IPlanRepository

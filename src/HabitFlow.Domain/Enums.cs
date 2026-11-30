@@ -4,6 +4,8 @@ public enum UserRole { Admin, Member }
 
 public enum PlanStatus { Draft, Active, Completed, Cancelled }
 
+public enum PlanPriority { Low, Medium, High }
+
 public enum OccurrenceStatus { Pending, Done, Missed }
 
 public enum IntervalUnit { Hour, Day, Week, Month, Year }

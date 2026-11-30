@@ -20,6 +20,20 @@ public sealed record TodayDashboard(DateOnly Date, CompletionStats Overall, IRea
 
 public sealed record OccurrenceSearchResult(IReadOnlyList<OccurrenceRecord> Rows, CompletionStats Stats);
 
+/// <summary>Tiến độ một mục tiêu: Done / Total là phần đã làm trên toàn bộ lượt dự kiến; Stats là tỷ lệ trên các lượt đã đến hạn.</summary>
+public sealed record GoalProgress(Plan Plan, int Total, CompletionStats Stats)
+{
+    public decimal Percent => Total == 0 ? 0 : Math.Round(100m * Stats.Done / Total, 1, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Lịch của một thói quen trong một mục tiêu, đã diễn giải thành chữ.</summary>
+public sealed record HabitSchedule(int PlanId, string PlanName, PlanStatus PlanStatus, string Frequency, TimeOnly StartTime,
+    int DurationMinutes, int? ReminderMinutesBefore, decimal Target);
+
+/// <summary>Mọi thứ một thẻ thói quen cần: lịch, lượt hôm nay, tiến độ tuần này, chuỗi ngày.</summary>
+public sealed record HabitBoardItem(Habit Habit, HabitCategory Category, IReadOnlyList<HabitSchedule> Schedules,
+    IReadOnlyList<OccurrenceRecord> Today, CompletionStats Week, StreakResult Streak, CompletionStats AllTime);
+
 /// <summary>
 /// F4.2, F4.4, F5: tra cứu, lịch biểu và ba báo cáo. Mỗi báo cáo đọc một lần bằng truy vấn JOIN rồi tổng hợp
 /// bằng chính các lớp Domain (CompletionStats, StreakCalculator) nên số liệu khớp với quy tắc BR05/BR06.
@@ -49,6 +63,74 @@ public sealed class ReportService(IUnitOfWorkFactory unitOfWork, IClock clock)
         var upcoming = rows.Where(r => r.Occurrence.Status == OccurrenceStatus.Pending && r.Occurrence.DueAt > now).Take(5).ToList();
         return new TodayDashboard(today, CompletionStats.Of(rows.Select(r => r.Occurrence), now), byCategory, upcoming);
     }
+
+    /// <summary>Tỷ lệ theo từng ngày trong khoảng (kể cả ngày không có lịch, Due = 0) – cho biểu đồ tuần và xu hướng.</summary>
+    public IReadOnlyList<PeriodRow> Daily(UserSession session, DateOnly from, DateOnly to, int? categoryId = null, int? planId = null)
+    {
+        var now = clock.Now;
+        var byDay = Read(session, ToFilter(new ReportFilter(from, to, categoryId, planId)), now).ToLookup(r => r.Occurrence.DueDate);
+        var rows = new List<PeriodRow>();
+        for (var day = from; day <= to; day = day.AddDays(1))
+            rows.Add(new PeriodRow(day.ToString("dd/MM"), day, CompletionStats.Of(byDay[day].Select(r => r.Occurrence), now)));
+        return rows;
+    }
+
+    /// <summary>Tiến độ mọi mục tiêu (kế hoạch) của người dùng, kể cả lượt tương lai.</summary>
+    public IReadOnlyList<GoalProgress> Goals(UserSession session)
+    {
+        Access.RequireMember(session);
+        var now = clock.Now;
+        using var work = unitOfWork.Begin();
+        Overdue.Close(work, session, now);
+        var byPlan = work.Occurrences.Search(session.UserId, new OccurrenceFilter()).ToLookup(r => r.PlanId);
+        var goals = work.Plans.ListByUser(session.UserId)
+            .Select(p => new GoalProgress(p, byPlan[p.Id].Count(), CompletionStats.Of(byPlan[p.Id].Select(r => r.Occurrence), now)))
+            .ToList();
+        work.Commit();
+        return goals;
+    }
+
+    /// <summary>Bảng thói quen: mỗi thói quen kèm lịch trong các mục tiêu Nháp/Đang chạy, lượt hôm nay, tuần này và streak.</summary>
+    public IReadOnlyList<HabitBoardItem> Board(UserSession session)
+    {
+        Access.RequireMember(session);
+        var now = clock.Now;
+        var today = DateOnly.FromDateTime(now);
+        var weekStart = PeriodStart(today, ReportPeriod.Week);
+        using var work = unitOfWork.Begin();
+        Overdue.Close(work, session, now);
+        var categories = work.Categories.ListByUser(session.UserId).ToDictionary(c => c.Category.Id, c => c.Category);
+        var plans = work.Plans.ListByUser(session.UserId).Where(p => p.Status is PlanStatus.Draft or PlanStatus.Active).ToList();
+        var byHabit = work.Occurrences.Search(session.UserId, new OccurrenceFilter()).ToLookup(r => r.HabitId);
+        var board = work.Habits.ListByUser(session.UserId)
+            .Select(h =>
+            {
+                var occurrences = byHabit[h.Id].ToList();
+                var schedules = plans
+                    .SelectMany(p => p.Habits.Where(ph => ph.HabitId == h.Id).Select(ph => new HabitSchedule(p.Id, p.Name, p.Status,
+                        Frequency(ph.Rule), ph.StartTime, ph.DurationMinutes, ph.ReminderMinutesBefore, ph.TargetValue)))
+                    .ToList();
+                return new HabitBoardItem(h, categories[h.CategoryId], schedules,
+                    occurrences.Where(r => r.Occurrence.DueDate == today).OrderBy(r => r.Occurrence.DueAt).ToList(),
+                    CompletionStats.Of(occurrences.Where(r => r.Occurrence.DueDate >= weekStart && r.Occurrence.DueDate < weekStart.AddDays(7))
+                        .Select(r => r.Occurrence), now),
+                    StreakCalculator.Calculate(occurrences.Select(r => r.Occurrence), now),
+                    CompletionStats.Of(occurrences.Select(r => r.Occurrence), now));
+            })
+            .OrderBy(i => i.Category.SortOrder).ThenBy(i => i.Habit.Name, StringComparer.Create(Text.Vietnamese, true))
+            .ToList();
+        work.Commit();
+        return board;
+    }
+
+    /// <summary>Diễn giải luật lặp cho người dùng: "Hằng ngày" thay cho "Mỗi 1 ngày" hoặc đủ 7 thứ.</summary>
+    public static string Frequency(RecurrenceRule rule) => rule.ToSpec() switch
+    {
+        { Kind: IntervalRecurrence.KindKey, IntervalValue: 1, IntervalUnit: IntervalUnit.Day } => "Hằng ngày",
+        { Kind: WeekdayRecurrence.KindKey, Weekdays.Count: 7 } => "Hằng ngày",
+        { Kind: IntervalRecurrence.KindKey, IntervalValue: 1, IntervalUnit: IntervalUnit.Week } => "Hằng tuần",
+        _ => rule.Describe(),
+    };
 
     /// <summary>R1 – kế hoạch và thực hiện theo tuần (ISO, bắt đầu Thứ Hai) hoặc theo tháng.</summary>
     public IReadOnlyList<PeriodRow> PlanVsActual(UserSession session, ReportFilter filter, ReportPeriod period)
