@@ -202,7 +202,7 @@ public sealed class frm006_cai_dat : Page
         var poll = new TextField("Chu kỳ kiểm tra nhắc nhở") { ReadOnly = true };
         poll.Text = $"{settings.ReminderPollSeconds} giây (đổi trong appsettings.json)";
         var version = new TextField("Phiên bản") { ReadOnly = true };
-        version.Text = $"HabitFlow {typeof(Program).Assembly.GetName().Version?.ToString(3)} · lược đồ CSDL v{DAL.SqliteDatabase.SchemaVersion}";
+        version.Text = $"HabitFlow {typeof(Program).Assembly.GetName().Version?.ToString(3)} · lược đồ CSDL v{Services.SchemaVersion}";
         var open = new AppButton("Mở thư mục dữ liệu", ButtonKind.Secondary, Icons.Folder);
         open.Click += (_, _) =>
         {

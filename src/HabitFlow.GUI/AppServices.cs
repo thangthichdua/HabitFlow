@@ -43,6 +43,7 @@ public sealed class AppServices
     public ReminderService Reminders { get; }
     public IClock Clock { get; }
     public RecurrenceRuleFactory Rules { get; }
+    public int SchemaVersion => SqliteDatabase.SchemaVersion;
     public IReadOnlyList<IReportExporter> Exporters { get; } = [new ExcelReportExporter(), new PdfReportExporter()];
 
     public AppServices(AppSettings settings)

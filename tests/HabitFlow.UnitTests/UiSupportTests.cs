@@ -39,6 +39,22 @@ public class UiSupportTests
         Assert.Equal("Cao", PlanPriority.High.ToVietnamese());
     }
 
+    [Fact]
+    public void TC61_Quantities_CappedAtOneMillion_SoRealColumnsAlwaysReadBack()
+    {
+        // K3: decimal.MaxValue lưu vào cột REAL bị làm tròn lên, đọc lại vượt phạm vi decimal → trang crash. Chặn từ Domain.
+        var habit = new Habit(Category(), "Đi bộ", "bước", Quantity.Max, At(2026, 11, 30));
+        Assert.Equal(1_000_000m, habit.DefaultTarget);
+        Assert.Equal("DefaultTarget", Assert.Throws<ValidationException>(() => habit.Update("Đi bộ", "bước", Quantity.Max + 0.01m)).Field);
+        Assert.Throws<ValidationException>(() => new Habit(Category(), "Lớn", "lần", decimal.MaxValue, At(2026, 11, 30)));
+
+        Assert.Equal("TargetValue", Assert.Throws<ValidationException>(() => PlanHabit(target: Quantity.Max + 1)).Field);
+        var occurrence = Occurrence(At(2026, 11, 30, 6));
+        Assert.Equal("ActualValue", Assert.Throws<ValidationException>(() => occurrence.RecordResult(Quantity.Max + 0.01m, At(2026, 11, 30, 7))).Field);
+        occurrence.RecordResult(Quantity.Max, At(2026, 11, 30, 7));
+        Assert.Equal(OccurrenceStatus.Done, occurrence.Status);
+    }
+
     [Theory]
     [InlineData(1, IntervalUnit.Day, "Hằng ngày")]
     [InlineData(1, IntervalUnit.Week, "Hằng tuần")]

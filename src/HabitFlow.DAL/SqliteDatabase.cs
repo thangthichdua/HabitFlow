@@ -20,7 +20,9 @@ public sealed class SqliteDatabase
             DataSource = Path,
             Mode = SqliteOpenMode.ReadWriteCreate,
             ForeignKeys = true,
-            Pooling = false
+            Pooling = false,
+            // Chương trình khác đang giữ khóa ghi: chờ tối đa 5 giây rồi báo lỗi, không treo giao diện 30 giây.
+            DefaultTimeout = 5
         }.ToString();
     }
 
@@ -43,6 +45,11 @@ public sealed class SqliteDatabase
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         using var connection = Open();
+        return DbSession.Guard(() => CreateOrMigrate(connection));
+    }
+
+    private static bool CreateOrMigrate(SqliteConnection connection)
+    {
         if (connection.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Users'") > 0)
         {
             Migrate(connection);
@@ -94,7 +101,13 @@ public sealed class SqliteUnitOfWork : IUnitOfWork
     internal SqliteUnitOfWork(SqliteConnection connection, RecurrenceRuleFactory rules)
     {
         _connection = connection;
-        _transaction = connection.BeginTransaction();
+        // BeginTransaction mở "BEGIN IMMEDIATE" (giành khóa ghi ngay) nên cũng phải đi qua Guard.
+        try { _transaction = DbSession.Guard(() => connection.BeginTransaction()); }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
         var session = new DbSession(connection, _transaction);
         Users = new UserRepository(session);
         Categories = new CategoryRepository(session);
@@ -152,8 +165,15 @@ internal sealed class DbSession(SqliteConnection connection, SqliteTransaction t
             {
                 19 => "Dữ liệu vi phạm ràng buộc của cơ sở dữ liệu (trùng lặp hoặc đang được sử dụng).",
                 5 or 6 => "Cơ sở dữ liệu đang bị chương trình khác khóa, hãy thử lại.",
+                8 => "Tệp cơ sở dữ liệu đang ở chế độ chỉ đọc, không lưu được thay đổi.",
+                11 or 26 => "Tệp cơ sở dữ liệu bị hỏng hoặc không phải tệp SQLite.",
                 _ => "Lỗi truy cập cơ sở dữ liệu."
             }, ex);
+        }
+        catch (System.Data.DataException ex)
+        {
+            // Giá trị trong tệp không đổi được sang kiểu C# (ví dụ số vượt phạm vi decimal do sửa tay CSDL).
+            throw new DataAccessException("Cơ sở dữ liệu chứa giá trị không đọc được (vượt giới hạn cho phép).", ex);
         }
     }
 }
