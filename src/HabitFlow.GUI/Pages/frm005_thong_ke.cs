@@ -49,14 +49,11 @@ public sealed class frm005_thong_ke : Page
     private void ChooseCategory()
     {
         var menu = MenuRenderer.Menu();
-        MenuRenderer.Item(menu, "Tất cả danh mục", () => { _categoryId = null; Reload(); });
+        menu.ShowImageMargin = false;
+        MenuRenderer.Item(menu, "Tất cả danh mục", () => { _categoryId = null; Reload(); }).Tag = new MenuRenderer.DotMark(null);
         foreach (var c in _categories)
-        {
-            var item = MenuRenderer.Item(menu, c.Category.Name, () => { _categoryId = c.Category.Id; Reload(); });
-            item.Image = Draw.Dot(Theme.ColorOf(c.Category.Color));
-            item.Tag = null;
-        }
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+            MenuRenderer.Item(menu, c.Category.Name, () => { _categoryId = c.Category.Id; Reload(); }).Tag = new MenuRenderer.DotMark(Theme.ColorOf(c.Category.Color));
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(_categoryButton, new Point(0, _categoryButton.Height + Theme.S(4)));
     }
 
@@ -239,7 +236,7 @@ public sealed class frm005_thong_ke : Page
         var menu = MenuRenderer.Menu();
         foreach (var exporter in Services.Exporters)
             MenuRenderer.Item(menu, $"Xuất {exporter.Name}", () => BeginInvoke(async () => await ExportAsync(exporter)), Icons.Download);
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Closed += (_, _) => MenuRenderer.DisposeLater(this, menu);
         menu.Show(_export, new Point(0, _export.Height + Theme.S(4)));
     }
 
