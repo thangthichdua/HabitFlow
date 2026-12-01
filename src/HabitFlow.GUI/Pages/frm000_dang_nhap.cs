@@ -62,6 +62,7 @@ public sealed class frm000_dang_nhap : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        Native.ClassIcon(Handle, Brand.Icon);
         Native.CaptionColor(Handle, Theme.Sidebar, Theme.Text);
     }
 

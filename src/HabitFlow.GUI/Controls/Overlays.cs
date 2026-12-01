@@ -21,6 +21,16 @@ internal static class Native
         _ = DwmSetWindowAttribute(hwnd, 33, ref preference, sizeof(int));
     }
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetClassLongPtr(IntPtr hWnd, int index, IntPtr value);
+
+    /// <summary>Gắn icon vào lớp cửa sổ: taskbar dùng icon này khi hỏi WM_GETICON lúc app đang bận khởi tạo bị quá giờ.</summary>
+    public static void ClassIcon(IntPtr hwnd, Icon icon)
+    {
+        SetClassLongPtr(hwnd, -14, icon.Handle); // GCLP_HICON
+        SetClassLongPtr(hwnd, -34, icon.Handle); // GCLP_HICONSM
+    }
+
     /// <summary>Windows 11: tô thanh tiêu đề cùng màu thanh bên để khung cửa sổ liền mạch.</summary>
     public static void CaptionColor(IntPtr hwnd, Color back, Color text)
     {
