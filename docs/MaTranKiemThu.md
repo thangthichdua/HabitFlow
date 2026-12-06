@@ -32,6 +32,10 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 | BR10 Quyền / tài khoản | TC46, TC47 | ST + EX | `User.RegisterFailedLogin`, kiểm tên đăng nhập | EntityTests |
 | BR11 Nhắc | TC16, TC35, TC35b | BVA | `PlanHabit.Reconfigure`, `HabitOccurrence.ShouldRemind` | PlanTests, OccurrenceTests |
 | Bất biến khác | TC15, TC23, TC27, TC45, TC49 | EX + EP | thời lượng, thời hạn ≤ 5 năm, chuẩn hóa tên tiếng Việt, màu | PlanTests, EntityTests |
+| Thói quen (giao diện mới) | TC51 | EP + EX | `Habit.Icon` mặc định, khóa biểu tượng hợp lệ, mô tả quá dài | UiSupportTests |
+| BR08 ưu tiên | TC52 | ST + EX | `Plan.Priority` chỉ sửa khi Nháp / Đang chạy | UiSupportTests |
+| Mô tả tần suất | TC53, TC53b | EP | câu mô tả chu kỳ; đủ 7 thứ = hằng ngày | UiSupportTests |
+| Giới hạn số lượng | TC61 | BVA (1.000.000 / 1.000.001) | `Quantity.EnsureWithinMax` ở thói quen, lịch, kết quả | UiSupportTests |
 
 ## Unit test – tầng Service (Mock repository bằng NSubstitute + đồng hồ giả, không CSDL)
 
@@ -56,6 +60,13 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 | IT06 | Cập nhật kế hoạch (UC04) | Lượt quá khứ giữ mục tiêu 20, lượt tương lai sinh lại với 25, số lượt tương lai không đổi |
 | IT07 | Ghi bù + bảo mật | Ghi bù lượt 28/11 vào nhật ký 30/11, không thưởng; mật khẩu chỉ lưu dạng băm, salt khác nhau |
 | IT08 | n–n nhật ký | Lượt ghi ở 2 nhật ký: kết quả hiệu lực là bản mới nhất, mỗi nhật ký giữ giá trị riêng |
+| IT09 | Ghi một chạm (BR04) | Giữ ghi chú ngày; chỉ thưởng khi ghi trước giờ hẹn |
+| IT10 | Tiến độ mục tiêu, tiến độ tuần | Đếm cả lượt tương lai; các ngày cộng lại khớp tháng; ngày có 2 lượt lịch, 1 đến hạn |
+| IT11 | Dashboard | Lịch hôm nay và chuỗi theo từng thói quen |
+| IT12 | Lên lịch vào mục tiêu đang chạy | Chỉ sinh lượt tương lai; không xóa được thói quen đã dùng |
+| IT13 | Nâng cấp CSDL | Tệp CSDL phiên bản cũ được nâng cấp tại chỗ, giữ nguyên dữ liệu |
+| HabitStartDate | Ngày bắt đầu riêng (BR01) | Lưu/đọc lại đúng; là mốc cho xem trước, kích hoạt và sửa; ngoài thời hạn mục tiêu bị từ chối |
+| RememberedLogin | Ghi nhớ đăng nhập | Dùng dữ liệu tài khoản mới nhất; token bị thu hồi khi đăng xuất, đổi mật khẩu, bị khóa |
 
 ## Kiểm tra đột biến (mutation) – Cổng K1, 30/11/2026
 

@@ -13,6 +13,8 @@ Yêu cầu: Windows 10/11, .NET SDK 10.
 dotnet run --project src/HabitFlow.GUI
 ```
 
+Hoặc bấm đúp `ChayHabitFlow.bat` ở thư mục gốc: tự build rồi mở ứng dụng (cùng CSDL với lệnh trên).
+
 Lần chạy đầu, ứng dụng tự tạo CSDL SQLite (`bin/.../Data/habitflow.db`, cấu hình trong `appsettings.json`) và nạp dữ liệu mẫu
 lấy **hôm nay** làm mốc. Tệp CSDL tạo từ phiên bản cũ được nâng cấp tại chỗ. Muốn nạp lại dữ liệu mẫu từ đầu: đóng ứng dụng,
 xóa tệp `habitflow.db` rồi chạy lại.
@@ -30,6 +32,8 @@ Phím tắt: `Ctrl+1…6` chuyển trang, `Ctrl+N` thêm thói quen, `Esc` đón
 ```powershell
 dotnet test
 ```
+
+Kết quả hiện tại: 118 unit test + 15 integration test, tất cả đạt.
 
 Unit test (Domain + Service với mock) và integration test (SQLite thật + dữ liệu mẫu, số liệu đối chiếu đáp án tính tay trong
 `docs/DapAnDuLieuMau.md`). Ma trận truy vết quy tắc ↔ test: `docs/MaTranKiemThu.md`.

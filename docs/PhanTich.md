@@ -50,7 +50,7 @@ HabitFlow
 
 | Mã | Tiền điều kiện | Hậu điều kiện / kết quả | Lớp chịu trách nhiệm |
 |----|----------------|--------------------------|----------------------|
-| BR01 Sinh lịch | Kế hoạch có ≥1 thói quen; chu kỳ > 0 và quy được về phút (giờ) hoặc tháng (tháng/năm) nguyên | Các lượt nằm trong [StartDate, EndDate]; mốc tính từ ngày bắt đầu, không cộng dồn (31/01 + 1 tháng → 28/29/02, +2 tháng → 31/03) | `RecurrenceRule` + lớp con |
+| BR01 Sinh lịch | Kế hoạch có ≥1 thói quen; chu kỳ > 0 và quy được về phút (giờ) hoặc tháng (tháng/năm) nguyên | Các lượt nằm trong [ngày bắt đầu, EndDate]; ngày bắt đầu là `PlanHabits.ScheduleStartDate` nếu thói quen có ngày riêng (phải nằm trong thời hạn mục tiêu), không thì là ngày bắt đầu mục tiêu; mốc tính từ ngày bắt đầu, không cộng dồn (31/01 + 1 tháng → 28/29/02, +2 tháng → 31/03) | `RecurrenceRule` + lớp con |
 | BR02 Chống trùng lịch | Khung giờ `[DueAt, DueAt + Duration)` mới | Chồng ≥1 phút với lượt khác của cùng người dùng → `ScheduleConflictException`; chạm mép (08:00 kết thúc, 08:00 bắt đầu) hợp lệ | `ScheduleConflictDetector` |
 | BR03 Hoàn thành | Mục tiêu > 0, kết quả ≥ 0 | Đạt khi kết quả ≥ mục tiêu | `HabitOccurrence.RecordResult` |
 | BR04 Thưởng sớm | Thời điểm ghi ≤ hết ngày của lượt; không ghi lượt của ngày mai trở đi | +1 điểm nếu đạt trước giờ hẹn trong cùng ngày; ghi bù ≤ 2 ngày, không thưởng; quá 2 ngày → Bỏ lỡ | `HabitOccurrence`, `IClock` |
@@ -63,6 +63,10 @@ HabitFlow
 | BR11 Nhắc | 0 ≤ độ sớm < chu kỳ | Mỗi lượt nhắc tối đa 1 lần (`ReminderSentAt`) | `ReminderService` |
 
 Giới hạn chống treo UI: kế hoạch ≤ 5 năm; mỗi thói quen ≤ 3.000 lượt/kế hoạch.
+
+Giới hạn số lượng (`Quantity`): mục tiêu mặc định, mục tiêu mỗi lượt và kết quả thực tế nằm trong [0; 1.000.000] – giá trị lớn hơn bị từ chối ngay ở ô nhập, để cột REAL của SQLite luôn đọc lại đúng giá trị đã ghi.
+
+Ghi nhớ đăng nhập: CSDL chỉ lưu bản băm SHA-256 của token (`Users.RememberTokenHash`); token gốc nằm trong tệp trên máy, được DPAPI bảo vệ theo tài khoản Windows. Đăng xuất, đổi/đặt lại mật khẩu hoặc bị khóa đều thu hồi token.
 
 ## 4. Ma trận phân quyền
 
@@ -77,11 +81,13 @@ Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp ph�
 
 ## 5. Mô hình dữ liệu (tóm tắt ERD)
 
+- Phiên bản schema 4 (`PRAGMA user_version`); CSDL tạo từ phiên bản cũ được nâng cấp tại chỗ, giữ nguyên dữ liệu.
 - `Users` 1–n `HabitCategories` 1–n `Habits`; `Users` 1–n `Plans`; `Users` 1–n `DailyJournals`.
 - **n–n có thuộc tính 1:** `Plans` ↔ `Habits` qua `PlanHabits` (mục tiêu, kiểu lặp, giờ bắt đầu, thời lượng, nhắc trước).
 - `PlanHabits` 1–n `PlanHabitWeekdays` (chỉ dùng cho kiểu lặp theo thứ); `PlanHabits` 1–n `HabitOccurrences`.
 - **n–n có thuộc tính 2:** `DailyJournals` ↔ `HabitOccurrences` qua `JournalEntries` (kết quả thực tế, thời điểm ghi). Một lượt có thể được ghi ở nhật ký ngày của nó rồi ghi bù/sửa ở nhật ký ngày sau; bản ghi mới nhất là kết quả hiệu lực, các bản cũ là vết lịch sử.
 - Thuộc tính lịch sử: `HabitOccurrences.TargetSnapshot` (giống `DonGiaBan` trong `ChiTietHoaDon`).
+- Cột thêm cho giao diện mới: `Habits.Icon`, `Habits.Description` (biểu tượng, mô tả thói quen); `Plans.Priority` (mức ưu tiên); `PlanHabits.ScheduleStartDate` (ngày bắt đầu riêng của thói quen trong mục tiêu, NULL = theo mục tiêu); `Users.RememberTokenHash` (băm token ghi nhớ đăng nhập).
 
 ## 6. Form và wireframe (đã duyệt D1; giao diện làm lại theo phong cách Notion/Habitify ngày 30/11/2026 – xem docs/ui/DesignSystem.md)
 
