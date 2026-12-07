@@ -199,12 +199,12 @@ public sealed class frm004_lich : Page
             return;
         }
         var done = o.Status == OccurrenceStatus.Done;
-        row?.AnimateTo(!done);
+        row?.ShowDone(!done);
         if (Guard.Run(() => Services.Journals.Record(Session, o.Id, done ? 0 : o.TargetSnapshot),
                 done ? $"Đã bỏ đánh dấu \"{record.HabitName}\"" : $"Đã hoàn thành \"{record.HabitName}\""))
             BeginInvoke(Reload);
         else
-            row?.AnimateTo(done);
+            row?.ShowDone(done);
     }
 
     /// <summary>Khung nổi chi tiết một lượt, kèm nút đánh dấu nếu còn trong hạn ghi.</summary>

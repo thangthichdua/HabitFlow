@@ -166,10 +166,10 @@ public sealed class frm001_tong_quan : Page
         var o = row.Item.Record.Occurrence;
         var done = o.Status == OccurrenceStatus.Done;
         var value = done ? 0 : o.TargetSnapshot;
-        row.AnimateTo(!done);
+        row.ShowDone(!done);
         if (!Guard.Run(() => Services.Journals.Record(Session, o.Id, value)))
         {
-            row.AnimateTo(done);
+            row.ShowDone(done);
             return;
         }
         if (!done)
@@ -177,9 +177,7 @@ public sealed class frm001_tong_quan : Page
             var bonus = o.DueAt > Now && !row.Item.IsCatchUp;
             Toast.Show(Shell, bonus ? $"Hoàn thành \"{row.Item.Record.HabitName}\" trước giờ hẹn · +1 điểm thưởng" : $"Đã hoàn thành \"{row.Item.Record.HabitName}\"");
         }
-        var timer = new System.Windows.Forms.Timer { Interval = 380 };
-        timer.Tick += (_, _) => { timer.Dispose(); Reload(); };
-        timer.Start();
+        BeginInvoke(Reload);
     }
 
     private Control BuildNote()

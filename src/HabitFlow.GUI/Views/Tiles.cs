@@ -89,9 +89,12 @@ public sealed class TodayRow : PaintedControl
 
     private bool Done => Item.Record.Occurrence.Status == OccurrenceStatus.Done;
 
-    /// <summary>Chạy hiệu ứng đánh dấu trước khi dữ liệu được nạp lại.</summary>
-    public void AnimateTo(bool done) =>
-        Animator.Run(this, "check", 320, t => { _fill = (float)(done ? t : 1 - t); Invalidate(); });
+    /// <summary>Hiện ngay trạng thái đánh dấu (không hiệu ứng) trước khi dữ liệu được nạp lại.</summary>
+    public void ShowDone(bool done)
+    {
+        _fill = done ? 1 : 0;
+        Invalidate();
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
