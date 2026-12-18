@@ -1,0 +1,54 @@
+@inject AppState App
+@{ var o = Record.Occurrence; }
+<Modal Title="Ghi tiến độ" Subtitle="@($"{Record.HabitName} · {Format.Weekday(o.DueDate.DayOfWeek)} {o.DueAt:dd/MM HH:mm}")" Width="440" OnClose="() => Closed.InvokeAsync(false)">
+    <ChildContent>
+        <Field Label="@($"Thực tế ({Record.Unit}) · mục tiêu {Format.Number(o.TargetSnapshot)}")" Error="@_errors["Value"]">
+            <input id="progress-value" class="input" inputmode="decimal" @bind="_value" @bind:event="oninput" @onkeydown="Key" />
+        </Field>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn soft" @onclick="() => Commit(o.TargetSnapshot)"><Icon Name="check" /> Đủ mục tiêu</button>
+        <button type="button" class="btn primary" @onclick="Save">Lưu</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public OccurrenceRecord Record { get; set; } = null!;
+    [Parameter] public EventCallback<bool> Closed { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+    private readonly FormErrors _errors = new("Value", "ActualValue");
+    private string _value = "";
+
+    protected override void OnInitialized() => _value = Format.Number(Record.Occurrence.ActualValue ?? 0);
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first) await JS.InvokeVoidAsync("hf.focus", "#progress-value");
+    }
+
+    private async Task Key(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Save();
+    }
+
+    private async Task Save()
+    {
+        _errors.Clear();
+        if (AppState.ReadNumber(_value, "Value", "Thực tế", _errors, out var value))
+            await Commit(value);
+    }
+
+    private async Task Commit(decimal value)
+    {
+        if (value < 0)
+        {
+            _errors.Set("Value", "Không nhận số âm.");
+            return;
+        }
+        var o = Record.Occurrence;
+        if (App.Run(() => App.Services.Journals.Record(App.Session!, o.Id, value),
+                value >= o.TargetSnapshot ? $"Đã ghi {Format.Number(value)} {Record.Unit} · đạt mục tiêu"
+                    : $"Đã ghi {Format.Number(value)}/{Format.Number(o.TargetSnapshot)} {Record.Unit}", _errors))
+            await Closed.InvokeAsync(true);
+    }
+}

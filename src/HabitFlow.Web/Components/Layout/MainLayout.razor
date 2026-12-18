@@ -1,0 +1,231 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState App
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (!_ready)
+{
+    <div class="splash"><div class="spinner" aria-label="Đang tải"></div></div>
+}
+else if (App.Session is not { } session)
+{
+    <Login />
+}
+else
+{
+    <div class="shell">
+        <aside class="sidebar">
+            <div class="brand"><img src="logo.png" alt="" /> HabitFlow</div>
+            @if (!session.IsAdmin)
+            {
+                <button class="btn primary block" @onclick="() => App.OpenHabit(null)"><Icon Name="add" /> Thói quen mới</button>
+            }
+            <nav class="nav" aria-label="Điều hướng chính">
+                @for (var i = 0; i < Items.Length; i++)
+                {
+                    var item = Items[i];
+                    var number = i + 1;
+                    <NavLink class="nav-item" href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                        <Icon Name="@item.Icon" /> <span>@item.Text</span> <kbd>Ctrl+@number</kbd>
+                    </NavLink>
+                }
+            </nav>
+            <div class="user-box">
+                <div class="avatar">@Ui.Initials(session.FullName)</div>
+                <div class="grow">
+                    <div class="strong ellipsis">@session.FullName</div>
+                    <div class="small muted">@(session.IsAdmin ? "Quản trị viên" : "Thành viên")</div>
+                </div>
+                <button class="icon-btn" title="Đăng xuất" aria-label="Đăng xuất" @onclick="LogoutAsync"><Icon Name="logout" /></button>
+            </div>
+        </aside>
+
+        <div class="content">
+            <header class="topbar">
+                <div class="brand"><img src="logo.png" alt="" /> HabitFlow</div>
+                <span class="spacer"></span>
+                @if (!session.IsAdmin)
+                {
+                    <button class="icon-btn" aria-label="Thói quen mới" @onclick="() => App.OpenHabit(null)"><Icon Name="add" /></button>
+                }
+                <Menu>
+                    <Trigger><button class="avatar" style="border:0;cursor:pointer" aria-label="Tài khoản">@Ui.Initials(session.FullName)</button></Trigger>
+                    <ChildContent>
+                        <div style="padding:8px 10px">
+                            <div class="strong">@session.FullName</div>
+                            <div class="small muted">@session.Username · @(session.IsAdmin ? "Quản trị viên" : "Thành viên")</div>
+                        </div>
+                        <hr />
+                        <button @onclick='() => Nav.NavigateTo("settings")'><Icon Name="settings" /> Cài đặt</button>
+                        <button class="danger" @onclick="LogoutAsync"><Icon Name="logout" /> Đăng xuất</button>
+                    </ChildContent>
+                </Menu>
+            </header>
+            <main>@Body</main>
+        </div>
+
+        <nav class="tabbar" aria-label="Điều hướng chính">
+            @foreach (var item in Items.Where(i => i.Mobile))
+            {
+                <NavLink href="@item.Href" Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                    <Icon Name="@item.Icon" /> <span>@item.Text</span>
+                </NavLink>
+            }
+        </nav>
+    </div>
+
+    @if (App.EditingHabit is { } habitId)
+    {
+        <HabitEditor HabitId="@(habitId == 0 ? null : habitId)" Closed="App.CloseHabit" />
+    }
+}
+
+<div class="toasts" aria-live="polite">
+    @foreach (var toast in Toasts())
+    {
+        <div class="toast @toast.Kind.ToString().ToLowerInvariant()" @onclick="() => App.Dismiss(toast.Id)">
+            <Icon Name="@(toast.Kind == ToastKind.Success ? "check" : toast.Kind == ToastKind.Error ? "close" : "bell")" />
+            <span>@toast.Text</span>
+        </div>
+    }
+</div>
+
+@if (App.Pending is { } ask)
+{
+    <div class="backdrop" style="z-index:150">
+        <div class="modal" style="--w:440px" role="alertdialog" aria-modal="true" aria-label="@ask.Title">
+            <header><div class="grow"><h2>@ask.Title</h2></div></header>
+            <div class="body"><p class="text2">@ask.Message</p></div>
+            <footer>
+                <span class="spacer hide-mobile"></span>
+                <button class="btn" @onclick="() => App.Answer(false)">Hủy</button>
+                <button class="btn @(ask.Danger ? "danger solid" : "primary")" @onclick="() => App.Answer(true)">@ask.Confirm</button>
+            </footer>
+        </div>
+    </div>
+}
+
+<div id="blazor-error-ui" data-nosnippet>
+    Đã xảy ra lỗi ngoài dự kiến, thao tác chưa được lưu.
+    <a href="." class="reload">Tải lại</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private sealed record NavItem(string Href, string Icon, string Text, bool Mobile = true);
+
+    private static readonly NavItem[] MemberItems =
+    [
+        new("", "home", "Tổng quan"), new("habits", "habits", "Thói quen"), new("goals", "goals", "Mục tiêu"),
+        new("calendar", "calendar", "Lịch"), new("stats", "stats", "Thống kê"), new("settings", "settings", "Cài đặt", Mobile: false),
+    ];
+
+    private static readonly NavItem[] AdminItems = [new("accounts", "users", "Tài khoản"), new("settings", "settings", "Cài đặt")];
+
+    private NavItem[] Items => App.Session?.IsAdmin == true ? AdminItems : MemberItems;
+    private bool _ready;
+    private DotNetObjectReference<MainLayout>? _self;
+    private CancellationTokenSource? _reminders;
+    private int? _sessionUser;
+
+    private IReadOnlyList<ToastMessage> Toasts()
+    {
+        lock (App.Toasts) return App.Toasts.ToList();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        App.Changed += OnChanged;
+        await App.RestoreAsync();
+        await App.ApplyThemeAsync();
+        _ready = true;
+        OnSessionMaybeChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first)
+        {
+            _self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("hf.shortcuts", _self);
+        }
+    }
+
+    private void OnChanged() => InvokeAsync(() =>
+    {
+        OnSessionMaybeChanged();
+        StateHasChanged();
+    });
+
+    /// <summary>Vừa đăng nhập/đăng xuất: áp dụng giao diện của tài khoản, mở trang đầu, bật/tắt nhắc nhở.</summary>
+    private void OnSessionMaybeChanged()
+    {
+        var user = App.Session?.UserId;
+        if (user == _sessionUser)
+        {
+            // Bật/tắt nhắc nhở trong Cài đặt.
+            if ((App.Session is { IsAdmin: false } && App.Prefs.Reminders) != (_reminders != null)) RestartReminders();
+            return;
+        }
+        _sessionUser = user;
+        _ = App.ApplyThemeAsync();
+        RestartReminders();
+        if (App.Session is { } session && App.OpenStartPage)
+        {
+            App.OpenStartPage = false;
+            Nav.NavigateTo(session.IsAdmin ? "accounts" : App.Prefs.StartPage == "calendar" ? "calendar" : "");
+        }
+    }
+
+    /// <summary>F4.3: kiểm tra lượt sắp đến giờ theo chu kỳ, báo bằng toast + thông báo trình duyệt.</summary>
+    private void RestartReminders()
+    {
+        _reminders?.Cancel();
+        _reminders = null;
+        if (App.Session is not { IsAdmin: false } session || !App.Prefs.Reminders) return;
+        var cts = _reminders = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(App.Services.ReminderPollSeconds));
+            do
+            {
+                IReadOnlyList<Reminder> due;
+                try { due = App.Services.Reminders.CollectDue(session); }
+                catch (HabitFlowException) { continue; } // CSDL tạm bận: thử lại ở nhịp sau
+                foreach (var reminder in due)
+                {
+                    var text = $"{reminder.HabitName} lúc {reminder.DueAt:HH:mm} (còn {reminder.MinutesLeft} phút)";
+                    App.Toast("Sắp đến giờ: " + text, ToastKind.Info);
+                    try { await JS.InvokeVoidAsync("hf.notify", "Sắp đến giờ", text, App.Prefs.ReminderSound); }
+                    catch (JSDisconnectedException) { return; }
+                }
+            } while (await timer.WaitForNextTickAsync(cts.Token).AsTask().ContinueWith(t => !t.IsCanceled && t.Result));
+        });
+    }
+
+    private async Task LogoutAsync()
+    {
+        await App.LogoutAsync();
+        Nav.NavigateTo("");
+    }
+
+    [JSInvokable]
+    public Task Escape() => App.EscapeAsync();
+
+    [JSInvokable]
+    public void Shortcut(string key)
+    {
+        if (App.Session == null || App.Pending != null) return;
+        if (key == "n") { App.OpenHabit(null); return; }
+        var index = key[0] - '1';
+        if (index >= 0 && index < Items.Length) Nav.NavigateTo(Items[index].Href);
+    }
+
+    public void Dispose()
+    {
+        App.Changed -= OnChanged;
+        _reminders?.Cancel();
+        _self?.Dispose();
+    }
+}

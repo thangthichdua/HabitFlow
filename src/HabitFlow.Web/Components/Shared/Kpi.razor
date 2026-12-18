@@ -1,0 +1,28 @@
+<div class="card kpi">
+    @if (Ring is { } ring)
+    {
+        <div class="ring" style="--p:@Ui.Pct(ring); --size:46px"><span>@Math.Round(ring)%</span></div>
+    }
+    else
+    {
+        <div class="bubble tone-@Tone">
+            @if (Emoji != null) { @Emoji } else { <Icon Name="@IconName" /> }
+        </div>
+    }
+    <div class="grow">
+        <div class="label">@Label</div>
+        <div class="value">@Value</div>
+        <div class="caption">@Caption</div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string IconName { get; set; } = "stats";
+    [Parameter] public string? Emoji { get; set; }
+    [Parameter] public string Tone { get; set; } = "primary";
+    /// <summary>Phần trăm 0–100: hiện vòng tiến độ thay cho biểu tượng.</summary>
+    [Parameter] public decimal? Ring { get; set; }
+}

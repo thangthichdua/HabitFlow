@@ -1,0 +1,13 @@
+<div class="empty">
+    @if (Emoji != null) { <div class="emoji">@Emoji</div> }
+    <h4>@Title</h4>
+    @if (Text != null) { <p>@Text</p> }
+    @if (ChildContent != null) { <div class="actions">@ChildContent</div> }
+</div>
+
+@code {
+    [Parameter] public string? Emoji { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

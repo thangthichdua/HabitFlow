@@ -1,0 +1,280 @@
+@* F3 – soạn mục tiêu: thông tin, thời hạn, ưu tiên, thói quen kèm lịch; xem trước số lượt và cảnh báo trùng giờ (BR02);
+   nút theo máy trạng thái BR08: Nháp → Kích hoạt (UC03) → Lưu thay đổi (UC04) → Hoàn tất / Hủy. *@
+@inject AppState App
+
+<Modal Title="@(_plan is null ? "Mục tiêu mới" : "Mục tiêu")" Width="780" OnClose="() => Closed.InvokeAsync(_changed)">
+    <ChildContent>
+        <div class="banner @(_plan?.Status == PlanStatus.Cancelled ? "warning" : "")">@StatusNote</div>
+        <div class="label-caps">Thông tin</div>
+        <Field Label="Tên mục tiêu" Error="@_errors["Name", "PlanId"]">
+            <input class="input" placeholder="vd. Khỏe hơn trước Tết" readonly="@(!_editable)" @bind="_name" />
+        </Field>
+        <Field Label="Mô tả" Error="@_errors["Note"]">
+            <textarea class="input" rows="2" placeholder="Bạn muốn đạt được điều gì?" readonly="@(!_editable)" @bind="_note"></textarea>
+        </Field>
+        <div class="form-grid" style="--cols:3">
+            <Field Label="Bắt đầu" Error="@_errors["StartDate"]">
+                <input class="input" type="date" readonly="@(!_periodEditable)" @bind="_start" @bind:after="RefreshPreview" />
+            </Field>
+            <Field Label="Hạn chót" Error="@_errors["EndDate"]">
+                <input class="input" type="date" readonly="@(!_periodEditable)" @bind="_end" @bind:after="RefreshPreview" />
+            </Field>
+            <Field Label="Mức ưu tiên">
+                <Seg Items="@(["Thấp", "Trung bình", "Cao"])" @bind-Value="_priority" Disabled="@(!_editable)" Class="block" />
+            </Field>
+        </div>
+
+        <div class="row">
+            <div class="label-caps grow">Thói quen & lịch</div>
+            @if (_editable) { <button class="btn soft sm" @onclick="() => EditItem(null)"><Icon Name="add" /> Thêm thói quen</button> }
+        </div>
+        <div class="stack tight">
+            @foreach (var input in _items)
+            {
+                var habit = _habits.GetValueOrDefault(input.HabitId);
+                var color = habit != null && _categories.TryGetValue(habit.CategoryId, out var c) ? c.Color : null;
+                <div class="list-row @(_editable ? "clickable" : "")" @onclick="() => EditItem(input.HabitId)">
+                    <div class="emoji-bubble" style="@Ui.Bubble(color)">@Ui.Emoji(habit?.Icon)</div>
+                    <div class="grow">
+                        <div class="strong ellipsis">@(habit?.Name ?? $"Thói quen #{input.HabitId}")</div>
+                        <div class="small text2">@ScheduleForm.Summary(input, habit?.Unit, App.Services.Rules)</div>
+                    </div>
+                    @if (_editable)
+                    {
+                        <span @onclick:stopPropagation class="row" style="gap:0">
+                            <button class="icon-btn" aria-label="Sửa lịch" @onclick="() => EditItem(input.HabitId)"><Icon Name="edit" /></button>
+                            <button class="icon-btn danger" aria-label="Bỏ khỏi mục tiêu" @onclick="() => Remove(input.HabitId)"><Icon Name="delete" /></button>
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+        @if (_conflict != null) { <div class="banner warning">@_conflict</div> }
+        @if (_preview != null) { <div class="banner">@_preview</div> }
+    </ChildContent>
+    <Footer>
+        @if (_plan is { Status: PlanStatus.Draft or PlanStatus.Active })
+        {
+            <button class="btn ghost danger left" @onclick="() => ClosePlanAsync(complete: false)"><Icon Name="close" /> Hủy mục tiêu</button>
+        }
+        <span class="spacer hide-mobile"></span>
+        @switch (_plan?.Status)
+        {
+            case null or PlanStatus.Draft:
+                <button class="btn ghost" @onclick="() => Closed.InvokeAsync(_changed)">Hủy bỏ</button>
+                <button class="btn" @onclick="SaveDraftAsync">Lưu nháp</button>
+                <button class="btn primary" @onclick="ActivateAsync"><Icon Name="lightning" /> Kích hoạt</button>
+                break;
+            case PlanStatus.Active:
+                <button class="btn ghost" @onclick="() => Closed.InvokeAsync(_changed)">Hủy bỏ</button>
+                <button class="btn" @onclick="() => ClosePlanAsync(complete: true)"><Icon Name="flag" /> Hoàn tất mục tiêu</button>
+                <button class="btn primary" @onclick="UpdateActive"><Icon Name="check" /> Lưu thay đổi</button>
+                break;
+            default:
+                <button class="btn primary" @onclick="() => Closed.InvokeAsync(_changed)">Đóng</button>
+                break;
+        }
+    </Footer>
+</Modal>
+
+@if (_item != null)
+{
+    <Modal Title="@(_itemHabit is null ? "Thêm thói quen vào mục tiêu" : "Sửa lịch thói quen")" Subtitle="Chọn tần suất, giờ thực hiện và mục tiêu cho mỗi lượt." Width="620" OnClose="() => _item = null">
+        <ChildContent>
+            <Field Label="Thói quen" Error="@_itemErrors["HabitId"]">
+                <select class="input" value="@_itemHabitChoice" @onchange="ItemHabitChanged">
+                    @foreach (var h in _available)
+                    {
+                        <option value="@h.Id">@Ui.Emoji(h.Icon) @h.Name</option>
+                    }
+                </select>
+            </Field>
+            <div class="label-caps">Lịch thực hiện</div>
+            <ScheduleEditor Form="_item" Errors="_itemErrors" Unit="@_habits.GetValueOrDefault(_itemHabitChoice)?.Unit" />
+        </ChildContent>
+        <Footer>
+            <span class="spacer hide-mobile"></span>
+            <button class="btn" @onclick="() => _item = null">Hủy</button>
+            <button class="btn primary" @onclick="SaveItem"><Icon Name="check" /> @(_itemHabit is null ? "Thêm vào mục tiêu" : "Cập nhật lịch")</button>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    [Parameter] public int? PlanId { get; set; }
+    [Parameter] public EventCallback<bool> Closed { get; set; }
+
+    private readonly FormErrors _errors = new("Name", "Note", "StartDate", "EndDate", "PlanId");
+    private readonly FormErrors _itemErrors = new([.. ScheduleForm.Fields, "HabitId"]);
+    private Plan? _plan;
+    private Dictionary<int, Habit> _habits = [];
+    private Dictionary<int, HabitCategory> _categories = [];
+    private List<PlanHabitInput> _items = [];
+    private string _name = "", _note = "";
+    private DateOnly _start, _end;
+    private int _priority = (int)PlanPriority.Medium;
+    private bool _editable, _periodEditable, _changed;
+    private string? _preview, _conflict;
+    private ScheduleForm? _item;
+    private int? _itemHabit;
+    private int _itemHabitChoice;
+    private List<Habit> _available = [];
+
+    private string StatusNote => _plan?.Status switch
+    {
+        null => "Mục tiêu mới ở dạng nháp. Thêm thói quen, đặt lịch, rồi bấm Kích hoạt để hệ thống sinh lịch thực hiện.",
+        PlanStatus.Draft => "Nháp: chưa sinh lịch. Kích hoạt khi đã sẵn sàng; sau khi kích hoạt không đổi được thời hạn.",
+        PlanStatus.Active => "Đang chạy: thay đổi áp dụng từ bây giờ; lượt đã ghi và lượt quá khứ được giữ nguyên (BR07).",
+        PlanStatus.Completed => "Đã hoàn tất: chỉ xem. Vẫn có thể ghi bù các lượt còn trong hạn 2 ngày.",
+        _ => "Đã hủy: chỉ xem. Lịch sử trước thời điểm hủy được giữ nguyên.",
+    };
+
+    protected override void OnInitialized()
+    {
+        var session = App.Session!;
+        App.Run(() =>
+        {
+            _plan = PlanId is int id ? App.Services.Plans.Get(session, id) : null;
+            _habits = App.Services.Habits.List(session).ToDictionary(h => h.Id);
+            _categories = App.Services.Categories.List(session).ToDictionary(c => c.Category.Id, c => c.Category);
+        });
+        _editable = _plan is null || _plan.Status is PlanStatus.Draft or PlanStatus.Active;
+        _periodEditable = _plan is null || _plan.Status == PlanStatus.Draft;
+        _name = _plan?.Name ?? "";
+        _note = _plan?.Note ?? "";
+        _start = _plan?.StartDate ?? App.Today;
+        _end = _plan?.EndDate ?? App.Today.AddDays(29);
+        _priority = (int)(_plan?.Priority ?? PlanPriority.Medium);
+        if (_plan != null) _items = PlanService.ToInput(_plan).Habits.ToList();
+        RefreshPreview();
+    }
+
+    private PlanInput Input() => new(_plan?.Id, _name, _start, _end, _note, _items.ToList(), (PlanPriority)_priority);
+
+    private void RefreshPreview()
+    {
+        _conflict = null;
+        _preview = null;
+        if (!_editable) return;
+        if (_items.Count == 0)
+        {
+            _preview = "Chưa có thói quen nào. Bấm \"Thêm thói quen\" để chọn thói quen và đặt lịch.";
+            return;
+        }
+        try
+        {
+            var preview = App.Services.Plans.Preview(App.Session!, Input());
+            var first = string.Join(", ", preview.FirstOccurrences.Take(3).Select(d => d.ToString("dd/MM HH:mm")));
+            _preview = preview.OccurrenceCount == 0
+                ? "Không có lượt nào rơi vào thời hạn đã chọn (từ hôm nay)."
+                : $"Sẽ có {preview.OccurrenceCount} lượt từ hôm nay đến {_end:dd/MM/yyyy} · lượt đầu: {first}{(preview.OccurrenceCount > 3 ? "…" : "")}";
+            if (preview.ConflictMessage is { } message)
+                _conflict = $"Trùng khung giờ (BR02): {message} Hãy đổi giờ hoặc lịch lặp trước khi kích hoạt.";
+        }
+        catch (HabitFlowException ex)
+        {
+            _preview = "Chưa xem trước được: " + ex.Message;
+        }
+    }
+
+    private void EditItem(int? habitId)
+    {
+        if (!_editable) return;
+        _available = _habits.Values.Where(h => !h.IsArchived && (h.Id == habitId || _items.All(i => i.HabitId != h.Id)))
+            .OrderBy(h => h.Name, StringComparer.Create(Text.Vietnamese, true)).ToList();
+        if (_available.Count == 0)
+        {
+            App.Toast("Mọi thói quen đã có trong mục tiêu. Tạo thêm thói quen ở trang Thói quen.", ToastKind.Info);
+            return;
+        }
+        var existing = _items.FirstOrDefault(i => i.HabitId == habitId);
+        _itemHabit = habitId;
+        _itemHabitChoice = habitId ?? _available[0].Id;
+        _itemErrors.Clear();
+        _item = ScheduleForm.Load(existing, _habits.GetValueOrDefault(_itemHabitChoice)?.DefaultTarget ?? 1, App.Prefs.DefaultReminderMinutes, _start, _end);
+    }
+
+    private void ItemHabitChanged(ChangeEventArgs e)
+    {
+        _itemHabitChoice = int.Parse(e.Value!.ToString()!);
+        if (_itemHabit is null && _habits.GetValueOrDefault(_itemHabitChoice) is { } h)
+            _item = ScheduleForm.Load(null, h.DefaultTarget, App.Prefs.DefaultReminderMinutes, _start, _end);
+    }
+
+    private void SaveItem()
+    {
+        if (_item?.Read(_itemHabitChoice, App, _itemErrors) is not { } result) return;
+        var index = _items.FindIndex(i => i.HabitId == (_itemHabit ?? result.HabitId));
+        if (index >= 0) _items[index] = result;
+        else _items.Add(result);
+        if (_itemHabit != null && _itemHabit != result.HabitId) _items.RemoveAll(i => i.HabitId == _itemHabit);
+        _item = null;
+        RefreshPreview();
+    }
+
+    private void Remove(int habitId)
+    {
+        _items.RemoveAll(i => i.HabitId == habitId);
+        RefreshPreview();
+    }
+
+    private int? SaveDraft()
+    {
+        int? id = null;
+        if (App.Run(() => id = App.Services.Plans.SaveDraft(App.Session!, Input()), errors: _errors))
+        {
+            _changed = true;
+            return id;
+        }
+        return null;
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        if (SaveDraft() is not null) await Finish("Đã lưu mục tiêu nháp");
+    }
+
+    private async Task ActivateAsync()
+    {
+        if (_items.Count == 0)
+        {
+            App.Toast("Mục tiêu phải có ít nhất một thói quen trước khi kích hoạt.", ToastKind.Error);
+            return;
+        }
+        if (!await App.AskAsync("Kích hoạt mục tiêu?", "Hệ thống sẽ sinh lịch thực hiện từ hôm nay đến hạn chót. Sau khi kích hoạt, thời hạn không đổi được nữa.", "Kích hoạt"))
+            return;
+        if (SaveDraft() is not int id) return;
+        // Bản nháp đã lưu kể cả khi kích hoạt bị từ chối (ví dụ trùng lịch): lần sau là cập nhật nháp đó.
+        if (_plan is null) App.Run(() => _plan = App.Services.Plans.Get(App.Session!, id));
+        if (App.Run(() => App.Services.Plans.Activate(App.Session!, id)))
+            await Finish("Đã kích hoạt mục tiêu và sinh lịch thực hiện");
+    }
+
+    private async Task UpdateActive()
+    {
+        if (App.Run(() => App.Services.Plans.UpdateActive(App.Session!, Input()), errors: _errors))
+        {
+            _changed = true;
+            await Finish("Đã cập nhật mục tiêu; lịch tương lai đã được sinh lại");
+        }
+    }
+
+    private async Task ClosePlanAsync(bool complete)
+    {
+        if (_plan is null) return;
+        var ok = complete
+            ? await App.AskAsync("Hoàn tất mục tiêu?", "Các lượt tương lai chưa ghi sẽ được xóa; lịch sử giữ nguyên.", "Hoàn tất")
+            : await App.AskAsync("Hủy mục tiêu?", "Các lượt tương lai chưa ghi sẽ bị xóa, lịch sử giữ nguyên. Thao tác này không hoàn tác được.", "Hủy mục tiêu", danger: true);
+        if (ok && App.Run(() => { if (complete) App.Services.Plans.Complete(App.Session!, _plan.Id); else App.Services.Plans.Cancel(App.Session!, _plan.Id); }))
+        {
+            _changed = true;
+            await Finish(complete ? "Đã hoàn tất mục tiêu" : "Đã hủy mục tiêu");
+        }
+    }
+
+    private async Task Finish(string message)
+    {
+        App.Toast(message);
+        await Closed.InvokeAsync(true);
+    }
+}

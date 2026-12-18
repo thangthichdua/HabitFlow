@@ -1,0 +1,213 @@
+@* Thêm / sửa thói quen (F2.2) và tùy chọn đặt lịch ngay trong một mục tiêu Nháp/Đang chạy (như dlg001_thoi_quen). *@
+@inject AppState App
+
+<Modal Title="@(_habit is null ? "Thói quen mới" : "Chỉnh sửa thói quen")" Subtitle="Một thói quen nhỏ, lặp lại đều đặn, tạo nên thay đổi lớn." Width="680" OnClose="() => Closed.InvokeAsync(false)">
+    <ChildContent>
+        <div class="label-caps">Biểu tượng</div>
+        <div class="icon-picker" role="radiogroup" aria-label="Biểu tượng">
+            @foreach (var icon in HabitIcons.All)
+            {
+                <button type="button" class="@(icon.Key == _icon ? "on" : "")" title="@icon.Label" aria-label="@icon.Label" aria-checked="@(icon.Key == _icon)" role="radio"
+                        @onclick="() => _icon = icon.Key">@icon.Emoji</button>
+            }
+        </div>
+
+        <div class="label-caps">Thông tin</div>
+        <div class="form-grid" style="--cols:2">
+            <Field Label="Tên thói quen" Error="@_errors["Name", "Icon"]">
+                <input class="input" placeholder="vd. Chạy bộ buổi sáng" @bind="_name" />
+            </Field>
+            <Field Label="Danh mục" Error="@_errors["CategoryId"]">
+                <select class="input" value="@_categoryId" @onchange="CategoryChanged">
+                    <option value="" disabled>Chọn danh mục…</option>
+                    @foreach (var c in _categories)
+                    {
+                        <option value="@c.Category.Id">@c.Category.Name</option>
+                    }
+                    <option value="-1">＋ Tạo danh mục mới…</option>
+                </select>
+            </Field>
+        </div>
+        @if (_newCategory)
+        {
+            <div class="row" style="align-items:flex-end">
+                <Field Label="Tên danh mục mới" Class="grow" Error="@_categoryErrors["Name"]">
+                    <input class="input" placeholder="vd. Sức khỏe" @bind="_newCategoryName" />
+                </Field>
+                <button type="button" class="btn soft" @onclick="CreateCategory">Tạo</button>
+                <button type="button" class="btn ghost" @onclick="() => _newCategory = false">Hủy</button>
+            </div>
+        }
+        <Field Label="Mô tả (không bắt buộc)" Error="@_errors["Description"]">
+            <input class="input" placeholder="Vì sao thói quen này quan trọng với bạn?" @bind="_description" />
+        </Field>
+        <div class="form-grid keep">
+            <Field Label="Đơn vị đo" Error="@_errors["Unit"]">
+                <input class="input" placeholder="phút, trang, ly, km…" @bind="_unit" />
+            </Field>
+            <Field Label="Mục tiêu mặc định mỗi lượt" Error="@_errors["DefaultTarget"]">
+                <input class="input" inputmode="decimal" @bind="_defaultTarget" />
+            </Field>
+        </div>
+
+        <div class="label-caps">Lịch</div>
+        <div class="toggle-row">
+            <Switch @bind-Value="_scheduled" Disabled="@(_goals.Count == 0)" Label="Đặt lịch trong một mục tiêu" />
+            <span class="grow">@(_goals.Count == 0 ? "Chưa có mục tiêu Nháp/Đang chạy — tạo ở trang Mục tiêu để đặt lịch" : "Đặt lịch & nhắc nhở trong một mục tiêu")</span>
+        </div>
+        @if (_scheduled && _goals.Count > 0)
+        {
+            var goal = _goals.First(g => g.Id == _goalId);
+            <Field Label="Mục tiêu chứa lịch">
+                <select class="input" value="@_goalId" @onchange="GoalChanged">
+                    @foreach (var g in _goals)
+                    {
+                        <option value="@g.Id">@g.Name · @g.Status.ToVietnamese()</option>
+                    }
+                </select>
+            </Field>
+            <div class="banner">
+                @goal.StartDate.ToString("dd/MM/yyyy") – @goal.EndDate.ToString("dd/MM/yyyy") ·
+                @(goal.Status == PlanStatus.Active ? "Thay đổi áp dụng cho các lượt chưa ghi từ bây giờ." : "Lịch được sinh khi bạn kích hoạt mục tiêu.")
+            </div>
+            <ScheduleEditor Form="_schedule" Errors="_errors" Unit="@_unit" />
+        }
+    </ChildContent>
+    <Footer>
+        @if (_habit != null)
+        {
+            <button type="button" class="btn ghost danger left" @onclick="DeleteAsync"><Icon Name="delete" /> Xóa thói quen</button>
+        }
+        <span class="spacer hide-mobile"></span>
+        <button type="button" class="btn" @onclick="() => Closed.InvokeAsync(false)">Hủy</button>
+        <button type="button" class="btn primary" @onclick="SaveAsync"><Icon Name="check" /> @(_habit is null ? (_savedId is null ? "Tạo thói quen" : "Lưu lịch") : "Lưu thay đổi")</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public int? HabitId { get; set; }
+    [Parameter] public EventCallback<bool> Closed { get; set; }
+
+    private readonly FormErrors _errors = new([.. ScheduleForm.Fields, "Name", "Unit", "DefaultTarget", "Description", "CategoryId", "Icon"]);
+    private readonly FormErrors _categoryErrors = new("Name", "Color");
+    private IReadOnlyList<CategorySummary> _categories = [];
+    private IReadOnlyList<Plan> _goals = [];
+    private Habit? _habit;
+    private string _icon = HabitIcons.All[0].Key, _name = "", _description = "", _unit = "phút", _defaultTarget = "30", _newCategoryName = "";
+    private int? _categoryId, _goalId, _scheduledIn, _savedId;
+    private bool _scheduled, _newCategory;
+    private ScheduleForm _schedule = null!;
+
+    protected override void OnInitialized()
+    {
+        var session = App.Session!;
+        if (!App.Run(() =>
+            {
+                _categories = App.Services.Categories.List(session);
+                _goals = App.Services.Plans.List(session).Where(p => p.Status is PlanStatus.Draft or PlanStatus.Active)
+                    .OrderBy(p => p.Status == PlanStatus.Active ? 0 : 1).ToList();
+                _habit = HabitId is int id ? App.Services.Habits.List(session).FirstOrDefault(h => h.Id == id) : null;
+            }))
+            return;
+        _categoryId = _habit?.CategoryId ?? _categories.FirstOrDefault()?.Category.Id;
+        _newCategory = _categories.Count == 0;
+        if (_habit != null)
+        {
+            (_icon, _name, _description, _unit, _defaultTarget) = (_habit.Icon, _habit.Name, _habit.Description ?? "", _habit.Unit, Format.Number(_habit.DefaultTarget));
+            _scheduledIn = _goals.FirstOrDefault(g => g.Habits.Any(h => h.HabitId == _habit.Id))?.Id;
+        }
+        _goalId = _scheduledIn ?? _goals.FirstOrDefault()?.Id;
+        _scheduled = _goals.Count > 0 && (_habit is null || _scheduledIn != null);
+        LoadSchedule();
+    }
+
+    private void CategoryChanged(ChangeEventArgs e)
+    {
+        var id = int.TryParse(e.Value?.ToString(), out var v) ? v : (int?)null;
+        if (id == -1) _newCategory = true;
+        else _categoryId = id;
+    }
+
+    private void CreateCategory()
+    {
+        int? created = null;
+        var color = Ui.CategoryColors[_categories.Count % Ui.CategoryColors.Length];
+        if (App.Run(() => created = App.Services.Categories.Create(App.Session!, _newCategoryName, color).Id,
+                $"Đã tạo danh mục \"{_newCategoryName.Trim()}\"", _categoryErrors))
+        {
+            _categories = App.Services.Categories.List(App.Session!);
+            _categoryId = created;
+            _newCategory = false;
+            _newCategoryName = "";
+        }
+    }
+
+    private void GoalChanged(ChangeEventArgs e)
+    {
+        _goalId = int.Parse(e.Value!.ToString()!);
+        LoadSchedule();
+    }
+
+    private void LoadSchedule()
+    {
+        var goal = _goals.FirstOrDefault(g => g.Id == _goalId);
+        var today = App.Today;
+        if (goal is null)
+        {
+            _schedule = ScheduleForm.Load(null, 1, App.Prefs.DefaultReminderMinutes, today, today);
+            return;
+        }
+        var existing = goal.Habits.FirstOrDefault(h => h.HabitId == _habit?.Id);
+        AppState.TryNumber(_defaultTarget, out var target);
+        _schedule = ScheduleForm.Load(existing is null ? null : new PlanHabitInput(existing.HabitId, existing.TargetValue, existing.Rule.ToSpec(),
+                existing.StartTime, existing.DurationMinutes, existing.ReminderMinutesBefore, existing.ScheduleStartDate),
+            target > 0 ? target : 1, App.Prefs.DefaultReminderMinutes, goal.StartDate, goal.EndDate);
+    }
+
+    private async Task SaveAsync()
+    {
+        _errors.Clear();
+        if (_categoryId is not int categoryId)
+        {
+            _errors.Set("CategoryId", "Hãy chọn danh mục (BR09: tạo danh mục trước khi tạo thói quen).");
+            return;
+        }
+        if (!AppState.ReadNumber(_defaultTarget, "DefaultTarget", "Mục tiêu mặc định", _errors, out var target))
+            return;
+        PlanHabitInput? schedule = null;
+        var goalId = _scheduled ? _goalId : null;
+        if (goalId != null && (schedule = _schedule.Read(_habit?.Id ?? 0, App, _errors)) is null)
+            return;
+        var session = App.Session!;
+        var habitId = _habit?.Id ?? _savedId;
+        if (!App.Run(() =>
+            {
+                if (habitId is int id)
+                    App.Services.Habits.Update(session, id, categoryId, _name, _unit, target, _icon, _description);
+                else
+                    habitId = App.Services.Habits.Create(session, categoryId, _name, _unit, target, _icon, _description).Id;
+            }, errors: _errors))
+            return;
+        // Thói quen đã lưu; lịch là bước thứ hai (trùng giờ… thì giữ hộp thoại mở để sửa lịch).
+        _savedId = habitId;
+        if (goalId is int planId && schedule != null)
+        {
+            if (!App.Run(() => App.Services.Plans.ScheduleHabit(session, planId, schedule with { HabitId = habitId!.Value }), errors: _errors))
+                return;
+        }
+        else if (!_scheduled && _scheduledIn is int oldPlan && habitId is int hid
+                 && await App.AskAsync("Bỏ lịch?", "Bỏ lịch của thói quen này khỏi mục tiêu? Các lượt chưa ghi trong tương lai sẽ bị xóa, lịch sử giữ nguyên.", "Bỏ lịch", danger: true)
+                 && !App.Run(() => App.Services.Plans.UnscheduleHabit(session, oldPlan, hid)))
+            return;
+        App.Toast(_habit is null ? $"Đã tạo thói quen \"{_name.Trim()}\"" : "Đã lưu thay đổi");
+        await Closed.InvokeAsync(true);
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_habit is null || !await App.AskAsync("Xóa thói quen?", $"Xóa \"{_habit.Name}\" vĩnh viễn? Chỉ xóa được thói quen chưa từng có lịch; nếu đã có lịch sử, hãy lưu trữ.", "Xóa", danger: true))
+            return;
+        if (App.Run(() => App.Services.Habits.Delete(App.Session!, _habit.Id), $"Đã xóa \"{_habit.Name}\""))
+            await Closed.InvokeAsync(true);
+    }
+}

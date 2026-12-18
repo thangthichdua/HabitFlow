@@ -1,0 +1,18 @@
+<div class="weekbars" role="img" aria-label="Tiến độ từng ngày trong tuần">
+    @foreach (var p in Points)
+    {
+        var rate = p.Scheduled == 0 ? 0 : 100m * p.Done / p.Scheduled;
+        <div class="col @(p.Day > Today ? "future" : "") @(p.Day == Today ? "today" : "")"
+             title="@($"{Format.Weekday(p.Day.DayOfWeek)} {p.Day:dd/MM}: {p.Done}/{p.Scheduled} lượt")">
+            <span class="pct">@(p.Scheduled == 0 ? "" : $"{Math.Round(rate)}%")</span>
+            <div class="track"><i style="height:@Ui.Pct(rate)%"></i></div>
+            <span class="day">@p.Day.DayOfWeek.ToVietnameseShort()</span>
+        </div>
+    }
+</div>
+
+@code {
+    public sealed record Point(DateOnly Day, int Scheduled, int Done);
+    [Parameter] public IReadOnlyList<Point> Points { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+}

@@ -1,0 +1,206 @@
+@page "/settings"
+@inherits PageBase
+@inject IJSRuntime JS
+
+<PageTitle>Cài đặt · HabitFlow</PageTitle>
+
+<div class="page">
+    <PageHeader Title="Cài đặt" Subtitle="Tài khoản, giao diện và thông báo của bạn" />
+    <div class="cols nav">
+        <div>
+            <nav class="chips" style="flex-direction:var(--dir,column)" aria-label="Mục cài đặt">
+                @foreach (var (key, icon, text) in Sections)
+                {
+                    <button class="nav-item @(key == _section ? "active" : "")" style="border:0;background:@(key == _section ? "var(--primary-soft)" : "transparent");cursor:pointer;flex:none"
+                            @onclick="() => _section = key"><Icon Name="@icon" /> @text</button>
+                }
+            </nav>
+        </div>
+        <div>
+            <section class="card section" style="padding:24px">
+                @switch (_section)
+                {
+                    case "security":
+                        <div class="section-head"><div><h3>Đổi mật khẩu</h3><p>Mật khẩu được lưu dạng băm PBKDF2; tối thiểu @AuthService.MinPasswordLength ký tự.</p></div></div>
+                        <Field Label="Mật khẩu hiện tại" Error="@_errors["CurrentPassword"]">
+                            <input class="input" type="password" autocomplete="current-password" @bind="_current" />
+                        </Field>
+                        <div class="form-grid">
+                            <Field Label="Mật khẩu mới" Hint="@($"Ít nhất {AuthService.MinPasswordLength} ký tự")" Error="@_errors["NewPassword"]">
+                                <input class="input" type="password" autocomplete="new-password" @bind="_next" />
+                            </Field>
+                            <Field Label="Nhập lại mật khẩu mới" Error="@_errors["ConfirmPassword"]">
+                                <input class="input" type="password" autocomplete="new-password" @bind="_confirm" />
+                            </Field>
+                        </div>
+                        <div><button class="btn primary" @onclick="ChangePassword"><Icon Name="key" /> Đổi mật khẩu</button></div>
+                        break;
+
+                    case "appearance":
+                        <div class="section-head"><div><h3>Giao diện</h3><p>Thay đổi áp dụng ngay và được ghi nhớ cho tài khoản này.</p></div></div>
+                        <div class="label-caps">Chế độ giao diện</div>
+                        <div><Seg Items="@(["Theo hệ thống", "Sáng", "Tối"])" Value="@(App.Prefs.ColorMode switch { "light" => 1, "dark" => 2, _ => 0 })" ValueChanged="ModeChanged" /></div>
+                        <div class="label-caps">Màu nhấn</div>
+                        <div class="accents">
+                            @foreach (var (key, name, color) in Ui.Accents)
+                            {
+                                <button class="@(App.Prefs.Accent == key ? "on" : "")" style="--c:@color" aria-pressed="@(App.Prefs.Accent == key)" @onclick="() => AccentChanged(key, name)">
+                                    <span class="dot" style="background:@color;display:grid;place-items:center;color:#fff">@if (App.Prefs.Accent == key) { <Icon Name="check" Class="sm" /> }</span> @name
+                                </button>
+                            }
+                        </div>
+                        @if (!Session.IsAdmin)
+                        {
+                            <div class="label-caps">Trang mở đầu sau khi đăng nhập</div>
+                            <div><Seg Items="@(["Tổng quan", "Lịch"])" Value="@(App.Prefs.StartPage == "calendar" ? 1 : 0)" ValueChanged="StartChanged" /></div>
+                        }
+                        break;
+
+                    case "notifications":
+                        <div class="section-head"><div><h3>Thông báo nhắc nhở</h3><p>Nhắc trước giờ thực hiện bằng thông báo của trình duyệt và trong ứng dụng (F4.3) khi trang đang mở.</p></div></div>
+                        <div class="toggle-row">
+                            <Switch Value="App.Prefs.Reminders" ValueChanged="RemindersChanged" Label="Nhắc trước giờ thực hiện" />
+                            <div class="grow"><div class="strong">Nhắc trước giờ thực hiện</div><div class="small muted">Bật để nhận thông báo cho các lượt có đặt "nhắc trước".</div></div>
+                        </div>
+                        <div class="toggle-row">
+                            <Switch Value="App.Prefs.ReminderSound" ValueChanged="SoundChanged" Label="Âm thanh khi nhắc" />
+                            <div class="grow"><div class="strong">Âm thanh khi nhắc</div><div class="small muted">Phát âm báo ngắn khi có lời nhắc.</div></div>
+                        </div>
+                        <div class="banner">
+                            Thông báo trình duyệt: <b>@NotificationText</b>
+                            @if (_permission == "default") { <button class="link" style="margin-left:8px" @onclick="AskPermission">Cho phép</button> }
+                        </div>
+                        <div class="row" style="align-items:flex-end">
+                            <Field Label="Nhắc mặc định trước (phút)" Hint="Dùng làm giá trị gợi ý khi đặt lịch cho thói quen mới" Error="@_errors["Minutes"]">
+                                <input class="input" inputmode="numeric" style="max-width:160px" @bind="_minutes" />
+                            </Field>
+                            <button class="btn" @onclick="SaveMinutes">Lưu</button>
+                        </div>
+                        break;
+
+                    case "data":
+                        <div class="section-head"><div><h3>Dữ liệu & ứng dụng</h3><p>Dữ liệu lưu trong một tệp SQLite trên máy chủ chạy ứng dụng.</p></div></div>
+                        <Field Label="Tệp cơ sở dữ liệu"><input class="input" readonly value="@Services.DatabasePath" /></Field>
+                        <div class="form-grid">
+                            <Field Label="Chu kỳ kiểm tra nhắc nhở"><input class="input" readonly value="@($"{Services.ReminderPollSeconds} giây (đổi trong appsettings.json)")" /></Field>
+                            <Field Label="Phiên bản"><input class="input" readonly value="@($"HabitFlow Web {typeof(PageBase).Assembly.GetName().Version?.ToString(3)} · lược đồ CSDL v{Services.SchemaVersion}")" /></Field>
+                        </div>
+                        break;
+
+                    default:
+                        <div class="section-head"><div><h3>Hồ sơ cá nhân</h3><p>Tên hiển thị trên lời chào và thanh bên.</p></div></div>
+                        <div class="row">
+                            <div class="avatar lg">@Ui.Initials(Session.FullName)</div>
+                            <div><div class="strong" style="font-size:16px">@Session.FullName</div><div class="small muted">Ảnh đại diện tạo từ chữ cái đầu của họ tên</div></div>
+                        </div>
+                        <Field Label="Họ và tên" Error="@_errors["FullName"]"><input class="input" autocomplete="name" @bind="_fullName" /></Field>
+                        <div class="form-grid">
+                            <Field Label="Tên đăng nhập"><input class="input" readonly value="@Session.Username" /></Field>
+                            <Field Label="Vai trò"><input class="input" readonly value="@(Session.IsAdmin ? "Quản trị viên (Admin)" : "Thành viên (Member)")" /></Field>
+                        </div>
+                        <div><button class="btn primary" @onclick="SaveProfile"><Icon Name="check" /> Lưu hồ sơ</button></div>
+                        break;
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly FormErrors _errors = new("FullName", "CurrentPassword", "NewPassword", "ConfirmPassword", "Minutes");
+    private string _section = "profile", _fullName = "", _current = "", _next = "", _confirm = "", _minutes = "";
+    private string _permission = "unsupported";
+
+    protected override bool? ForAdmin => null;
+
+    private (string Key, string Icon, string Text)[] Sections => Session.IsAdmin
+        ? [("profile", "person", "Hồ sơ"), ("security", "lock", "Bảo mật"), ("appearance", "palette", "Giao diện"), ("data", "database", "Dữ liệu")]
+        : [("profile", "person", "Hồ sơ"), ("security", "lock", "Bảo mật"), ("appearance", "palette", "Giao diện"), ("notifications", "bell", "Thông báo"), ("data", "database", "Dữ liệu")];
+
+    private string NotificationText => _permission switch
+    {
+        "granted" => "đã cho phép",
+        "denied" => "đã bị chặn (mở cài đặt trang web của trình duyệt để cho phép)",
+        "default" => "chưa cho phép",
+        _ => "trình duyệt không hỗ trợ — vẫn nhắc bằng thông báo trong trang",
+    };
+
+    protected override void Load()
+    {
+        _fullName = Session.FullName;
+        _minutes = App.Prefs.DefaultReminderMinutes.ToString();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        _permission = await JS.InvokeAsync<string>("hf.notificationState");
+        StateHasChanged();
+    }
+
+    private void SaveProfile()
+    {
+        UserSession updated = null!;
+        if (Run(() => updated = Services.Auth.UpdateProfile(Session, _fullName), "Đã lưu hồ sơ", _errors))
+            App.UpdateSession(updated);
+    }
+
+    private void ChangePassword()
+    {
+        if (Run(() => Services.Auth.ChangePassword(Session, _current, _next, _confirm), "Đã đổi mật khẩu", _errors))
+            _current = _next = _confirm = "";
+    }
+
+    private async Task ModeChanged(int index)
+    {
+        App.Prefs.ColorMode = index switch { 1 => "light", 2 => "dark", _ => "system" };
+        App.SavePrefs();
+        await App.ApplyThemeAsync();
+    }
+
+    private async Task AccentChanged(string key, string name)
+    {
+        App.Prefs.Accent = key;
+        App.SavePrefs();
+        await App.ApplyThemeAsync();
+        App.Toast($"Đã đổi màu nhấn sang {name.ToLowerInvariant()}");
+    }
+
+    private void StartChanged(int index)
+    {
+        App.Prefs.StartPage = index == 1 ? "calendar" : "dashboard";
+        App.SavePrefs();
+        App.Toast($"Lần đăng nhập sau sẽ mở trang {(index == 1 ? "Lịch" : "Tổng quan")}");
+    }
+
+    private async Task RemindersChanged(bool on)
+    {
+        App.Prefs.Reminders = on;
+        App.SavePrefs();
+        App.Toast(on ? "Đã bật nhắc nhở" : "Đã tắt nhắc nhở");
+        if (on && _permission == "default") await AskPermission();
+    }
+
+    private async Task SoundChanged(bool on)
+    {
+        App.Prefs.ReminderSound = on;
+        App.SavePrefs();
+        if (on) await JS.InvokeVoidAsync("hf.beep");
+    }
+
+    private async Task AskPermission() => _permission = await JS.InvokeAsync<string>("hf.askNotification");
+
+    private void SaveMinutes()
+    {
+        _errors.Clear();
+        if (!AppState.ReadNumber(_minutes, "Minutes", "Số phút", _errors, out var value)) return;
+        if (value is < 0 or > 1440)
+        {
+            _errors.Set("Minutes", "Trong khoảng 0–1440 phút.");
+            return;
+        }
+        App.Prefs.DefaultReminderMinutes = (int)value;
+        App.SavePrefs();
+        App.Toast($"Nhắc mặc định: trước {(int)value} phút");
+    }
+}

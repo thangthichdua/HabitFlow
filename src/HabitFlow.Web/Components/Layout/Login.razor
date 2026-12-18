@@ -1,0 +1,101 @@
+@inject AppState App
+
+<div class="auth">
+    <section class="auth-brand">
+        <div class="brand"><img src="logo.png" alt="" /> HabitFlow</div>
+        <div class="demo">
+            <div class="ring"><span>75%</span></div>
+            <div><div class="strong">🔥 21 ngày liên tiếp</div><div style="opacity:.85">Mỗi ngày một chút, thành thói quen.</div></div>
+        </div>
+        <h2>Xây dựng thói quen tốt,<br />đạt mục tiêu lớn.</h2>
+        <ul>
+            <li><span><Icon Name="check" /></span> Đánh dấu hoàn thành chỉ bằng một chạm</li>
+            <li><span><Icon Name="calendar" /></span> Lịch tuần, tháng và nhắc trước giờ hẹn</li>
+            <li><span><Icon Name="stats" /></span> Theo dõi chuỗi ngày và tỷ lệ hoàn thành</li>
+        </ul>
+    </section>
+
+    <section class="auth-form">
+        @if (!_register)
+        {
+            <form @onsubmit="LoginAsync" @onsubmit:preventDefault>
+                <div>
+                    <h1>Chào mừng trở lại</h1>
+                    <p class="text2">Đăng nhập để tiếp tục hành trình xây dựng thói quen.</p>
+                </div>
+                <Field Label="Tên đăng nhập">
+                    <input class="input" placeholder="vd. anna" autocomplete="username" autocapitalize="none" @bind="_username" />
+                </Field>
+                <Field Label="Mật khẩu">
+                    <input class="input" type="password" autocomplete="current-password" @bind="_password" />
+                </Field>
+                <label class="check-row"><input type="checkbox" @bind="_remember" /> Ghi nhớ đăng nhập trên thiết bị này</label>
+                @if (_error != null) { <div class="banner danger">@_error</div> }
+                <button class="btn primary block @(_busy ? "busy" : "")" style="height:44px" type="submit">
+                    @if (_busy) { <span class="spinner" style="width:18px;height:18px;border-width:2px"></span> } Đăng nhập
+                </button>
+                <p class="text2">Chưa có tài khoản? <button type="button" class="link" @onclick="() => Switch(true)">Tạo tài khoản</button></p>
+                <div class="demo-accounts">Tài khoản mẫu: <code>anna</code> / <code>Anna@123</code> · <code>admin</code> / <code>Admin@123</code></div>
+            </form>
+        }
+        else
+        {
+            <form @onsubmit="RegisterAsync" @onsubmit:preventDefault>
+                <div>
+                    <h1>Tạo tài khoản</h1>
+                    <p class="text2">Miễn phí, chỉ mất một phút.</p>
+                </div>
+                <Field Label="Họ và tên" Error="@_errors["FullName"]">
+                    <input class="input" placeholder="vd. Nguyễn Thị An" autocomplete="name" @bind="_fullName" />
+                </Field>
+                <Field Label="Tên đăng nhập" Hint="3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới" Error="@_errors["Username"]">
+                    <input class="input" placeholder="vd. nguyen.an" autocomplete="username" autocapitalize="none" @bind="_newUsername" />
+                </Field>
+                <Field Label="Mật khẩu" Hint="@($"Ít nhất {AuthService.MinPasswordLength} ký tự")" Error="@_errors["NewPassword", "Password"]">
+                    <input class="input" type="password" autocomplete="new-password" @bind="_newPassword" />
+                </Field>
+                <Field Label="Nhập lại mật khẩu" Error="@_errors["ConfirmPassword"]">
+                    <input class="input" type="password" autocomplete="new-password" @bind="_confirm" />
+                </Field>
+                <button class="btn primary block @(_busy ? "busy" : "")" style="height:44px" type="submit">Tạo tài khoản</button>
+                <p class="text2">Đã có tài khoản? <button type="button" class="link" @onclick="() => Switch(false)">Đăng nhập</button></p>
+            </form>
+        }
+    </section>
+</div>
+
+@code {
+    private readonly FormErrors _errors = new("Username", "FullName", "NewPassword", "Password", "ConfirmPassword");
+    private bool _register, _busy, _remember = true;
+    private string _username = "", _password = "", _fullName = "", _newUsername = "", _newPassword = "", _confirm = "";
+    private string? _error;
+
+    private void Switch(bool register)
+    {
+        _register = register;
+        _error = null;
+        _errors.Clear();
+    }
+
+    private async Task LoginAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try { await App.LoginAsync(_username, _password, _remember); }
+        // Thông báo chung từ Service, không tiết lộ tên đăng nhập có tồn tại hay không.
+        catch (HabitFlowException ex) { _error = ex.Message; _password = ""; }
+        finally { _busy = false; }
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _errors.Clear();
+        try { await App.RegisterAsync(_newUsername, _fullName, _newPassword, _confirm); }
+        catch (ValidationException ex) when (_errors.TryShow(ex)) { }
+        catch (HabitFlowException ex) { App.Toast(ex.Message, ToastKind.Error); }
+        finally { _busy = false; }
+    }
+}

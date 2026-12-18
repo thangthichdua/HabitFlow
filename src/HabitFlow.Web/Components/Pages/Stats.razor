@@ -1,0 +1,238 @@
+@page "/stats"
+@inherits PageBase
+@inject IJSRuntime JS
+
+<PageTitle>Thống kê · HabitFlow</PageTitle>
+
+@if (Ready)
+{
+    var (from, to) = Period();
+    var total = Ui.Sum(_days);
+    var bestStreak = _retention.OrderByDescending(x => x.Streak.Longest).FirstOrDefault();
+    var ranked = _retention.Where(x => x.Stats.Due > 0).ToList();
+    <div class="page">
+        <PageHeader Title="Thống kê" Subtitle="@($"Từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}" + (_categoryId is null ? "" : $" · {CategoryName}"))">
+            <Seg Items="Ranges" Value="_range" ValueChanged="RangeChanged" />
+            <select class="input" style="width:auto;height:38px" aria-label="Lọc theo danh mục" @onchange="CategoryChanged">
+                <option value="" selected="@(_categoryId is null)">Tất cả danh mục</option>
+                @foreach (var c in _categories)
+                {
+                    <option value="@c.Category.Id" selected="@(_categoryId == c.Category.Id)">@c.Category.Name</option>
+                }
+            </select>
+            <Menu>
+                <Trigger><button class="btn @(_exporting ? "busy" : "")"><Icon Name="download" /> Xuất báo cáo</button></Trigger>
+                <ChildContent>
+                    @foreach (var exporter in Services.Exporters)
+                    {
+                        <button @onclick="() => ExportAsync(exporter)"><Icon Name="download" /> Xuất @exporter.Name</button>
+                    }
+                </ChildContent>
+            </Menu>
+        </PageHeader>
+
+        <div class="grid kpis" style="--min:220px">
+            <Kpi Label="Tỷ lệ hoàn thành" Value="@total.RateText" Caption="@($"{total.Done}/{total.Due} lượt đã đến hạn")" Ring="@(total.Rate ?? 0)" />
+            <Kpi Label="Lượt hoàn thành" Value="@total.Done.ToString()" Caption="@($"bỏ lỡ hoặc chưa xong {total.Due - total.Done} lượt")" IconName="check" Tone="success" />
+            <Kpi Label="Chuỗi dài nhất trong kỳ" Value="@((bestStreak?.Streak.Longest ?? 0).ToString())" Emoji="🔥" Tone="flame"
+                 Caption="@(bestStreak is null ? "Chưa có dữ liệu" : $"lượt liên tiếp · {bestStreak.HabitName}")" />
+            <Kpi Label="Điểm thưởng" Value="@total.BonusPoints.ToString()" Caption="hoàn thành trước giờ hẹn" IconName="star" Tone="gold" />
+        </div>
+
+        <div class="cols">
+            <div>
+                @{
+                    // Kỳ dài (> 5 tuần) gộp theo tuần để đường xu hướng đọc được.
+                    var weekly = _days.Count > 35;
+                    var points = weekly
+                        ? _days.GroupBy(d => Ui.WeekStart(d.Start)).Select(g =>
+                        {
+                            var s = Ui.Sum(g);
+                            return new TrendChart.Point(g.Key.ToString("dd/MM"), s.Rate, $"{s.Done}/{s.Due} lượt");
+                        }).ToList()
+                        : _days.Select(d => new TrendChart.Point(d.Start.ToString("dd/MM"), d.Stats.Rate, $"{d.Stats.Done}/{d.Stats.Due} lượt")).ToList();
+                }
+                <section class="card section">
+                    <div class="section-head">
+                        <div>
+                            <h3>@(weekly ? "Xu hướng hoàn thành theo tuần" : "Xu hướng hoàn thành theo ngày")</h3>
+                            <p>Tỷ lệ = lượt đạt / lượt đã đến hạn mỗi @(weekly ? "tuần" : "ngày") (BR06). Rê chuột để xem chi tiết.</p>
+                        </div>
+                    </div>
+                    <TrendChart Points="points" />
+                </section>
+            </div>
+            <div>
+                <section class="card section">
+                    <div class="section-head"><div><h3>Duy trì tốt nhất</h3></div></div>
+                    @RankList(ranked.OrderByDescending(x => x.Stats.Rate).ThenByDescending(x => x.Streak.Current).Take(3)
+                        .Select(x => (x, $"{x.Stats.Done}/{x.Stats.Due} lượt · chuỗi {x.Streak.Current}")).ToList(), "Chưa có lượt nào đến hạn trong kỳ")
+                </section>
+                <section class="card section">
+                    <div class="section-head"><div><h3>Hay bỏ lỡ</h3></div></div>
+                    @RankList(ranked.Where(x => x.Stats.Done < x.Stats.Due).OrderBy(x => x.Stats.Rate).ThenByDescending(x => x.Stats.Due - x.Stats.Done).Take(3)
+                        .Select(x => (x, $"chưa đạt {x.Stats.Due - x.Stats.Done}/{x.Stats.Due} lượt")).ToList(), "Không có thói quen nào bị bỏ lỡ 🎉")
+                </section>
+            </div>
+        </div>
+
+        <section class="card section">
+            <div class="section-head"><div><h3>Báo cáo chi tiết</h3><p>Số liệu giống bảng xuất Excel/PDF.</p></div></div>
+            <div class="row wrap">
+                <Seg Items="Reports" Value="_report" ValueChanged="v => { _report = v; Reload(); }" />
+                <span class="spacer"></span>
+                @if (_report == 0) { <Seg Items="@(["Theo tuần", "Theo tháng"])" Value="_period" ValueChanged="v => { _period = v; Reload(); }" /> }
+                @if (_report == 3) { <Seg Items="@(["Tất cả", "Hoàn thành", "Bỏ lỡ", "Chờ"])" Value="_status" ValueChanged="v => { _status = v; Reload(); }" /> }
+            </div>
+            @if (_table.Rows.Count == 0)
+            {
+                <EmptyState Emoji="📄" Title="Không có dữ liệu" Text="Thử chọn khoảng thời gian dài hơn hoặc bỏ lọc danh mục." />
+            }
+            else
+            {
+                <ReportView Table="_table" TotalRow="@(_report == 0 ? _table.Rows.Count - 1 : null)" PillColumn="@(_report >= 2 ? 7 : null)" />
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly string[] Ranges = ["7 ngày", "30 ngày", "Tháng này", "3 tháng"];
+    private static readonly string[] Reports = ["Theo kỳ (R1)", "Mức duy trì (R2)", "Chưa hoàn thành (R3)", "Lịch sử"];
+
+    private int _range = 3, _report, _period = 1, _status;
+    private int? _categoryId;
+    private bool _exporting;
+    private IReadOnlyList<CategorySummary> _categories = [];
+    private IReadOnlyList<PeriodRow> _days = [];
+    private IReadOnlyList<RetentionRow> _retention = [];
+    private Dictionary<int, (string Icon, string Color)> _look = [];
+    private ReportTable _table = new("", "", [], [], new HashSet<int>());
+
+    private string CategoryName => _categories.FirstOrDefault(c => c.Category.Id == _categoryId)?.Category.Name ?? "Tất cả danh mục";
+
+    private (DateOnly From, DateOnly To) Period() => _range switch
+    {
+        0 => (Today.AddDays(-6), Today),
+        1 => (Today.AddDays(-29), Today),
+        2 => (new DateOnly(Today.Year, Today.Month, 1), Today),
+        _ => (new DateOnly(Today.Year, Today.Month, 1).AddMonths(-2), Today),
+    };
+
+    protected override void Load()
+    {
+        var (from, to) = Period();
+        var filter = new ReportFilter(from, to, _categoryId);
+        _categories = Services.Categories.List(Session);
+        _days = Services.Reports.Daily(Session, from, to, _categoryId);
+        _retention = Services.Reports.Retention(Session, filter);
+        _look = Services.Reports.Board(Session).ToDictionary(b => b.Habit.Id, b => (b.Habit.Icon, b.Category.Color));
+        _table = BuildTable(filter);
+    }
+
+    private RenderFragment RankList(List<(RetentionRow Row, string Caption)> items, string empty) => __builder =>
+    {
+        if (items.Count == 0)
+        {
+            <p class="muted">@empty</p>
+        }
+        foreach (var (row, caption) in items)
+        {
+            var look = _look.GetValueOrDefault(row.HabitId);
+            <div class="rank">
+                <div class="emoji-bubble" style="@Ui.Bubble(look.Color)">@Ui.Emoji(look.Icon)</div>
+                <div class="grow"><div class="strong ellipsis">@row.HabitName</div><div class="small muted">@caption</div></div>
+                <span class="rate">@row.Stats.RateText</span>
+            </div>
+        }
+    };
+
+    private void RangeChanged(int value)
+    {
+        _range = value;
+        Reload();
+    }
+
+    private void CategoryChanged(ChangeEventArgs e)
+    {
+        _categoryId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        Reload();
+    }
+
+    /// <summary>Bốn bảng R1, R2, R3, Lịch sử ở dạng chữ đã định dạng (ReportTable) – dùng chung cho màn hình và tệp xuất.</summary>
+    private ReportTable BuildTable(ReportFilter filter)
+    {
+        var (from, to) = Period();
+        var subtitle = $"{Session.FullName} · từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy} · {CategoryName}";
+        List<IReadOnlyList<string>> rows = [];
+        switch (_report)
+        {
+            case 0:
+                var periods = Services.Reports.PlanVsActual(Session, filter, _period == 0 ? ReportPeriod.Week : ReportPeriod.Month);
+                rows.AddRange(periods.Select(p => (IReadOnlyList<string>)[p.Label, $"{p.Stats.Due}", $"{p.Stats.Done}", p.Stats.RateText, $"{p.Stats.BonusPoints}"]));
+                if (periods.Count > 0)
+                {
+                    var t = Ui.Sum(periods);
+                    rows.Add(["Tổng", $"{t.Due}", $"{t.Done}", t.RateText, $"{t.BonusPoints}"]);
+                }
+                return new ReportTable($"Báo cáo kế hoạch và thực hiện theo {(_period == 0 ? "tuần" : "tháng")}", subtitle,
+                    ["Kỳ", "Đến hạn", "Hoàn thành", "Tỷ lệ", "Điểm thưởng"], rows, new HashSet<int> { 1, 2, 3, 4 });
+            case 1:
+                rows.AddRange(Services.Reports.Retention(Session, filter).Select(r => (IReadOnlyList<string>)
+                    [r.HabitName, r.CategoryName, $"{r.Streak.Current}", $"{r.Streak.Longest}", $"{r.Stats.Done} / {r.Stats.Due}", r.Stats.RateText]));
+                return new ReportTable("Báo cáo mức duy trì thói quen", subtitle,
+                    ["Thói quen", "Danh mục", "Chuỗi hiện tại", "Chuỗi dài nhất", "Hoàn thành / đến hạn", "Tỷ lệ"], rows, new HashSet<int> { 2, 3, 4, 5 });
+            case 2:
+                rows.AddRange(Services.Reports.Incomplete(Session, filter).Select(r => Occurrence(r.Record, r.Missing)));
+                return OccurrenceTable("Báo cáo lượt chưa hoàn thành", subtitle, rows);
+            default:
+                var status = _status switch { 1 => OccurrenceStatus.Done, 2 => OccurrenceStatus.Missed, 3 => OccurrenceStatus.Pending, _ => (OccurrenceStatus?)null };
+                rows.AddRange(Services.Reports.Search(Session, new OccurrenceFilter(filter.From, filter.To, filter.CategoryId, Status: status)).Rows
+                    .Where(r => r.Occurrence.DueAt <= Now).OrderByDescending(r => r.Occurrence.DueAt)
+                    .Select(r => Occurrence(r, r.Occurrence.Status == OccurrenceStatus.Done ? 0 : Math.Max(0, r.Occurrence.TargetSnapshot - (r.Occurrence.ActualValue ?? 0)))));
+                return OccurrenceTable("Lịch sử thực hiện", subtitle, rows);
+        }
+    }
+
+    private static ReportTable OccurrenceTable(string title, string subtitle, List<IReadOnlyList<string>> rows) =>
+        new(title, subtitle, ["Ngày", "Giờ", "Thói quen", "Mục tiêu", "Mục tiêu lượt", "Thực tế", "Còn thiếu", "Trạng thái"], rows, new HashSet<int> { 1, 4, 5, 6 });
+
+    private static IReadOnlyList<string> Occurrence(OccurrenceRecord r, decimal missing)
+    {
+        var o = r.Occurrence;
+        return [o.DueAt.ToString("dd/MM/yyyy"), o.DueAt.ToString("HH:mm"), r.HabitName, r.PlanName, $"{Format.Number(o.TargetSnapshot)} {r.Unit}",
+            o.ActualValue is { } a ? Format.Number(a) : "–", Format.Number(missing), o.Status == OccurrenceStatus.Pending ? "Chờ ghi bù" : o.Status.ToVietnamese()];
+    }
+
+    /// <summary>Xuất qua IReportExporter vào tệp tạm trên máy chủ rồi gửi xuống trình duyệt để tải về.</summary>
+    private async Task ExportAsync(IReportExporter exporter)
+    {
+        if (_table.Rows.Count == 0)
+        {
+            App.Toast("Bảng hiện tại không có dữ liệu để xuất. Hãy chọn khoảng thời gian khác.", ToastKind.Info);
+            return;
+        }
+        var extension = exporter.FileFilter.Split("*.").Last().TrimEnd(')', ' ').Split('|')[0];
+        var fileName = $"HabitFlow_{Reports[_report].Split(' ')[0]}_{DateTime.Now:yyyyMMdd}.{extension}";
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.{extension}");
+        _exporting = true;
+        try
+        {
+            var table = _table;
+            await Task.Run(() => exporter.Export(table, path));
+            using var stream = new MemoryStream(await File.ReadAllBytesAsync(path));
+            using var reference = new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("hf.download", fileName, reference);
+            App.Toast($"Đã xuất {exporter.Name}: {fileName}");
+        }
+        catch (IOException)
+        {
+            App.Toast("Không tạo được tệp báo cáo trên máy chủ.", ToastKind.Error);
+        }
+        finally
+        {
+            _exporting = false;
+            try { File.Delete(path); } catch (IOException) { }
+        }
+    }
+}

@@ -1,0 +1,38 @@
+@* Bảng báo cáo vẽ từ chính ReportTable dùng để xuất Excel/PDF, nên số liệu trên màn hình và trong tệp luôn khớp. *@
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                @for (var c = 0; c < Table.Headers.Count; c++)
+                {
+                    <th class="@(Table.NumericColumns.Contains(c) ? "num" : "")">@Table.Headers[c]</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (var r = 0; r < Table.Rows.Count; r++)
+            {
+                var row = Table.Rows[r];
+                <tr class="@(r == TotalRow ? "total" : "")">
+                    @for (var c = 0; c < row.Count; c++)
+                    {
+                        if (c == PillColumn)
+                        {
+                            <td><span class="pill @(row[c] == "Hoàn thành" ? "success" : row[c] == "Bỏ lỡ" ? "danger" : "warning")">@row[c]</span></td>
+                        }
+                        else
+                        {
+                            <td class="@(Table.NumericColumns.Contains(c) ? "num" : "")">@row[c]</td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ReportTable Table { get; set; } = null!;
+    [Parameter] public int? TotalRow { get; set; }
+    [Parameter] public int? PillColumn { get; set; }
+}

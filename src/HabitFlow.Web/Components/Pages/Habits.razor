@@ -1,0 +1,213 @@
+@page "/habits"
+@inherits PageBase
+
+<PageTitle>Thói quen · HabitFlow</PageTitle>
+
+@if (Ready)
+{
+    <div class="page">
+        <PageHeader Title="Thói quen"
+                    Subtitle="@($"{_board.Count(b => !b.Habit.IsArchived)} thói quen đang dùng · {_board.Count(b => b.Schedules.Count > 0)} có lịch · {_board.Count(b => b.Today.Count > 0)} có việc hôm nay")">
+            <button class="btn primary" @onclick="() => App.OpenHabit(null)"><Icon Name="add" /> Thói quen mới</button>
+            <button class="btn" @onclick="() => _categoriesOpen = true"><Icon Name="folder" /> Danh mục</button>
+        </PageHeader>
+
+        <div class="row wrap">
+            <div class="chips grow" role="tablist">
+                <button class="chip @(_chip == "all" ? "on" : "")" @onclick='() => _chip = "all"'>Tất cả <span class="count">@_board.Count(b => !b.Habit.IsArchived)</span></button>
+                @foreach (var c in _categories)
+                {
+                    var key = $"c{c.Category.Id}";
+                    <button class="chip @(_chip == key ? "on" : "")" @onclick="() => _chip = key">
+                        <span class="dot" style="background:@Ui.Color(c.Category.Color)"></span> @c.Category.Name
+                        <span class="count">@_board.Count(b => b.Category.Id == c.Category.Id && !b.Habit.IsArchived)</span>
+                    </button>
+                }
+                <button class="chip @(_chip == "archived" ? "on" : "")" @onclick='() => _chip = "archived"'>Đã lưu trữ <span class="count">@_board.Count(b => b.Habit.IsArchived)</span></button>
+            </div>
+            <div class="search" style="width:min(100%,260px)">
+                <Icon Name="search" />
+                <input class="input" placeholder="Tìm thói quen…" aria-label="Tìm thói quen" @bind="_search" @bind:event="oninput" />
+            </div>
+        </div>
+
+        @{
+            var items = _board.Where(b => _chip switch
+            {
+                "all" => !b.Habit.IsArchived,
+                "archived" => b.Habit.IsArchived,
+                _ => !b.Habit.IsArchived && $"c{b.Category.Id}" == _chip,
+            }).Where(b => _search.Trim().Length == 0 || b.Habit.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+        }
+        @if (_categories.Count == 0)
+        {
+            <div class="card">
+                <EmptyState Emoji="📁" Title="Bắt đầu bằng một danh mục" Text="Danh mục giúp nhóm thói quen theo lĩnh vực (Sức khỏe, Học tập…). Tạo danh mục trước, sau đó thêm thói quen.">
+                    <button class="btn primary" @onclick="() => _categoriesOpen = true"><Icon Name="add" /> Tạo danh mục</button>
+                </EmptyState>
+            </div>
+        }
+        else if (items.Count == 0)
+        {
+            <div class="card">
+                @if (_chip == "archived")
+                {
+                    <EmptyState Emoji="🗄" Title="Không có thói quen nào đã lưu trữ" Text="Thói quen lưu trữ được ẩn khỏi danh sách nhưng vẫn giữ toàn bộ lịch sử." />
+                }
+                else
+                {
+                    <EmptyState Emoji="🌱" Title="@(_search.Length > 0 ? "Không tìm thấy thói quen phù hợp" : "Chưa có thói quen nào")" Text="Thêm thói quen, chọn biểu tượng và đặt lịch để bắt đầu theo dõi.">
+                        <button class="btn primary" @onclick="() => App.OpenHabit(null)"><Icon Name="add" /> Thói quen mới</button>
+                    </EmptyState>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="grid" style="--min:300px">
+                @foreach (var item in items)
+                {
+                    var h = item.Habit;
+                    var editable = item.Today.Where(r => r.PlanStatus is PlanStatus.Active or PlanStatus.Completed && r.Occurrence.Status != OccurrenceStatus.Missed).ToList();
+                    var target = editable.FirstOrDefault(r => r.Occurrence.Status != OccurrenceStatus.Done && r.PlanStatus == PlanStatus.Active) ?? editable.LastOrDefault();
+                    var schedule = item.Schedules.FirstOrDefault();
+                    <article class="card hcard @(h.IsArchived ? "archived" : "")" @onclick="() => _detail = item">
+                        <div class="row" style="align-items:flex-start">
+                            <div class="emoji-bubble" style="@Ui.Bubble(item.Category.Color)">@Ui.Emoji(h.Icon)</div>
+                            <div class="grow">
+                                <div class="title ellipsis">@h.Name</div>
+                                <div class="sub ellipsis"><span class="dot" style="background:@Ui.Color(item.Category.Color);width:8px;height:8px"></span> @item.Category.Name · @Format.Number(h.DefaultTarget) @h.Unit</div>
+                            </div>
+                            <div @onclick:stopPropagation>
+                                <Menu>
+                                    <Trigger><button class="icon-btn" aria-label="@($"Thao tác cho {h.Name}")"><Icon Name="more" /></button></Trigger>
+                                    <ChildContent>
+                                        <button @onclick="() => App.OpenHabit(h.Id)"><Icon Name="edit" /> Chỉnh sửa</button>
+                                        <button @onclick="() => _detail = item"><Icon Name="history" /> Xem chi tiết & lịch sử</button>
+                                        <hr />
+                                        <button @onclick="() => ArchiveAsync(item)"><Icon Name="archive" /> @(h.IsArchived ? "Bỏ lưu trữ" : "Lưu trữ")</button>
+                                        <button class="danger" @onclick="() => DeleteAsync(item)"><Icon Name="delete" /> Xóa</button>
+                                    </ChildContent>
+                                </Menu>
+                            </div>
+                        </div>
+                        <div class="small text2">
+                            @if (schedule is null) { <span class="muted">Chưa có lịch</span> }
+                            else { <span><Icon Name="clock" Class="sm" /> @schedule.Frequency · @schedule.StartTime.ToString("HH:mm") · @schedule.PlanName</span> }
+                        </div>
+                        <div class="stack tight">
+                            <div class="stat-line"><span>Tuần này</span><span>@item.Week.Done/@item.Week.Due lượt</span></div>
+                            <div class="bar" style="--fill:@Ui.Color(item.Category.Color)"><i style="width:@Ui.Pct(item.Week.Due == 0 ? 0 : 100m * item.Week.Done / item.Week.Due)%"></i></div>
+                        </div>
+                        <div class="row">
+                            <span class="pill" style="color:var(--flame)">🔥 @item.Streak.Current</span>
+                            <span class="pill">Tỷ lệ @item.AllTime.RateText</span>
+                            <span class="spacer"></span>
+                            @if (target != null && !h.IsArchived)
+                            {
+                                var done = target.Occurrence.Status == OccurrenceStatus.Done;
+                                <button class="check @(done ? "done" : "")" style="width:36px;height:36px" @onclick="() => Toggle(target)" @onclick:stopPropagation
+                                        aria-label="@((done ? "Bỏ đánh dấu " : "Hoàn thành hôm nay ") + h.Name)"><Icon Name="check" /></button>
+                            }
+                        </div>
+                        @if (editable.Count > 0 && !h.IsArchived)
+                        {
+                            <div @onclick:stopPropagation>
+                                @if (editable.Count == 1)
+                                {
+                                    <button class="btn soft sm block" @onclick="() => _progress = editable[0]"><Icon Name="edit" /> Ghi tiến độ · @Ui.Progress(editable[0])</button>
+                                }
+                                else
+                                {
+                                    <Menu Left="true">
+                                        <Trigger><button class="btn soft sm block"><Icon Name="edit" /> Ghi tiến độ · @editable.Count lượt hôm nay</button></Trigger>
+                                        <ChildContent>
+                                            @foreach (var r in editable)
+                                            {
+                                                <button @onclick="() => _progress = r"><Icon Name="clock" /> @r.Occurrence.DueAt.ToString("HH:mm") · @r.PlanName · @Ui.Progress(r)</button>
+                                            }
+                                        </ChildContent>
+                                    </Menu>
+                                }
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </div>
+}
+
+@if (_categoriesOpen)
+{
+    <CategoryManager Closed="CategoriesClosed" />
+}
+@if (_detail != null)
+{
+    <HabitDetail Item="_detail" Closed="() => _detail = null" Edit="EditFromDetail" />
+}
+@if (_progress != null)
+{
+    <ProgressDialog Record="_progress" Closed="ProgressClosed" />
+}
+
+@code {
+    private IReadOnlyList<HabitBoardItem> _board = [];
+    private IReadOnlyList<CategorySummary> _categories = [];
+    private string _chip = "all", _search = "";
+    private bool _categoriesOpen;
+    private HabitBoardItem? _detail;
+    private OccurrenceRecord? _progress;
+
+    protected override void Load()
+    {
+        _board = Services.Reports.Board(Session);
+        _categories = Services.Categories.List(Session);
+    }
+
+    private void Toggle(OccurrenceRecord record)
+    {
+        var o = record.Occurrence;
+        var done = o.Status == OccurrenceStatus.Done;
+        if (Run(() => Services.Journals.Record(Session, o.Id, done ? 0 : o.TargetSnapshot),
+                done ? $"Đã bỏ đánh dấu \"{record.HabitName}\"" : $"Đã hoàn thành \"{record.HabitName}\"" + (o.DueAt > Now ? " trước giờ hẹn · +1 điểm" : "")))
+            Reload();
+    }
+
+    private async Task ArchiveAsync(HabitBoardItem item)
+    {
+        var archive = !item.Habit.IsArchived;
+        if (archive && item.Schedules.Count > 0 && !await App.AskAsync("Lưu trữ thói quen?",
+                $"\"{item.Habit.Name}\" vẫn đang có lịch trong mục tiêu. Lưu trữ chỉ ẩn thói quen khỏi danh sách; lịch và lịch sử giữ nguyên.", "Lưu trữ"))
+            return;
+        if (Run(() => Services.Habits.SetArchived(Session, item.Habit.Id, archive), archive ? $"Đã lưu trữ \"{item.Habit.Name}\"" : $"Đã khôi phục \"{item.Habit.Name}\""))
+            Reload();
+    }
+
+    private async Task DeleteAsync(HabitBoardItem item)
+    {
+        if (!await App.AskAsync("Xóa thói quen?", $"Xóa \"{item.Habit.Name}\" vĩnh viễn? Chỉ xóa được thói quen chưa từng có lịch; nếu đã có lịch sử, hãy lưu trữ.", "Xóa", danger: true))
+            return;
+        if (Run(() => Services.Habits.Delete(Session, item.Habit.Id), $"Đã xóa \"{item.Habit.Name}\""))
+            Reload();
+    }
+
+    private void CategoriesClosed(bool changed)
+    {
+        _categoriesOpen = false;
+        if (changed) Reload();
+    }
+
+    private void EditFromDetail()
+    {
+        var id = _detail!.Habit.Id;
+        _detail = null;
+        App.OpenHabit(id);
+    }
+
+    private void ProgressClosed(bool saved)
+    {
+        _progress = null;
+        if (saved) Reload();
+    }
+}

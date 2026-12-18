@@ -1,0 +1,17 @@
+<label class="switch">
+    <input type="checkbox" role="switch" checked="@Value" disabled="@Disabled" aria-label="@Label" @onchange="Changed" />
+    <span></span>
+</label>
+
+@code {
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Label { get; set; }
+
+    private async Task Changed(ChangeEventArgs e)
+    {
+        Value = e.Value is true;
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

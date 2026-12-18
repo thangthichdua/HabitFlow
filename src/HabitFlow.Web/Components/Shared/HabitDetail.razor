@@ -1,0 +1,87 @@
+@* Chi tiết một thói quen: chỉ số, heatmap 16 tuần, lịch trong các mục tiêu, lịch sử gần đây. *@
+@inject AppState App
+
+<Modal Title="@Item.Habit.Name" Subtitle="@($"{Item.Category.Name} · {Item.Habit.Unit} · mục tiêu mặc định {Format.Number(Item.Habit.DefaultTarget)}")" Width="820" OnClose="Closed">
+    <ChildContent>
+        @if (Item.Habit.Description is { } description) { <div class="banner">@description</div> }
+        <div class="label-caps">Tổng quan</div>
+        <div class="grid kpis" style="--min:170px;gap:12px">
+            <Kpi Label="Chuỗi hiện tại" Value="@Item.Streak.Current.ToString()" Caption="lượt liên tiếp" Emoji="🔥" Tone="flame" />
+            <Kpi Label="Dài nhất" Value="@Item.Streak.Longest.ToString()" Caption="lượt liên tiếp" IconName="star" Tone="gold" />
+            <Kpi Label="Tỷ lệ hoàn thành" Value="@Item.AllTime.RateText" Caption="@($"{Item.AllTime.Done}/{Item.AllTime.Due} lượt đến hạn")" Tone="success" />
+            <Kpi Label="Điểm thưởng" Value="@Item.AllTime.BonusPoints.ToString()" Caption="đạt trước giờ hẹn" IconName="lightning" />
+        </div>
+
+        <div class="label-caps">16 tuần gần đây</div>
+        <p class="small muted">Đậm: hoàn thành · nhạt: làm một phần · đỏ nhạt: bỏ lỡ · xám: không có lịch</p>
+        <Heatmap Cells="_cells" Color="@Item.Category.Color" />
+
+        <div class="label-caps">Lịch trong mục tiêu</div>
+        @if (Item.Schedules.Count == 0)
+        {
+            <div class="banner warning">Thói quen chưa có lịch. Mở "Chỉnh sửa" để đặt lịch trong một mục tiêu.</div>
+        }
+        @foreach (var s in Item.Schedules)
+        {
+            <div class="banner">
+                <b>@s.PlanName</b> (@s.PlanStatus.ToVietnamese()): @s.Frequency lúc @s.StartTime.ToString("HH:mm"), @Format.Minutes(s.DurationMinutes),
+                mục tiêu @Format.Number(s.Target) @Item.Habit.Unit@(s.ReminderMinutesBefore is { } r ? $", nhắc trước {r} phút" : "")
+            </div>
+        }
+
+        <div class="label-caps">Lịch sử gần đây</div>
+        @if (_history.Count == 0)
+        {
+            <div class="banner">Chưa có lượt nào đến hạn.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Ngày</th><th class="num">Giờ</th><th>Mục tiêu</th><th class="num">Thực tế / mục tiêu</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _history)
+                        {
+                            var o = r.Occurrence;
+                            <tr>
+                                <td>@o.DueAt.ToString("dd/MM/yyyy")</td>
+                                <td class="num">@o.DueAt.ToString("HH:mm")</td>
+                                <td>@r.PlanName</td>
+                                <td class="num">@(o.ActualValue is { } a ? Format.Number(a) : "–") / @Format.Number(o.TargetSnapshot)</td>
+                                <td><span class="pill @Ui.PillClass(o.Status)">@o.Status.ToVietnamese()</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <span class="spacer hide-mobile"></span>
+        <button class="btn" @onclick="Closed">Đóng</button>
+        <button class="btn primary" @onclick="Edit"><Icon Name="edit" /> Chỉnh sửa</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public HabitBoardItem Item { get; set; } = null!;
+    [Parameter] public EventCallback Closed { get; set; }
+    [Parameter] public EventCallback Edit { get; set; }
+    private List<Heatmap.Cell> _cells = [];
+    private List<OccurrenceRecord> _history = [];
+
+    protected override void OnInitialized()
+    {
+        var now = App.Now;
+        var today = App.Today;
+        IReadOnlyList<OccurrenceRecord> rows = [];
+        if (!App.Run(() => rows = App.Services.Reports.Search(App.Session!, new OccurrenceFilter(HabitId: Item.Habit.Id)).Rows)) return;
+        var byDay = rows.ToLookup(r => r.Occurrence.DueDate);
+        for (var day = Ui.WeekStart(today).AddDays(-7 * 15); day <= today; day = day.AddDays(1))
+        {
+            var stats = CompletionStats.Of(byDay[day].Select(r => r.Occurrence), now);
+            _cells.Add(new Heatmap.Cell(day, stats.Due, stats.Done, byDay[day].Any()));
+        }
+        _history = rows.Where(r => r.Occurrence.DueAt <= now).OrderByDescending(r => r.Occurrence.DueAt).Take(15).ToList();
+    }
+}

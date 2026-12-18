@@ -1,0 +1,328 @@
+@page "/calendar"
+@inherits PageBase
+
+<PageTitle>Lịch · HabitFlow</PageTitle>
+
+@if (Ready)
+{
+    var (from, to) = Range();
+    <div class="page">
+        <PageHeader Title="@Title(from, to)" Subtitle="@_subtitle">
+            <div class="cal-toolbar">
+                <button class="icon-btn" style="border:1px solid var(--border);background:var(--surface)" aria-label="Trước" @onclick="() => Shift(-1)"><Icon Name="back" /></button>
+                <button class="btn" @onclick="GoToday">Hôm nay</button>
+                <button class="icon-btn" style="border:1px solid var(--border);background:var(--surface)" aria-label="Sau" @onclick="() => Shift(1)"><Icon Name="forward" /></button>
+                <Seg Items="@(["Ngày", "Tuần", "Tháng"])" Value="_mode" ValueChanged="ModeChanged" />
+                <select class="input" style="width:auto;height:38px" aria-label="Lọc theo danh mục" @onchange="CategoryChanged">
+                    <option value="" selected="@(_categoryId is null)">Tất cả danh mục</option>
+                    @foreach (var c in _categories)
+                    {
+                        <option value="@c.Category.Id" selected="@(_categoryId == c.Category.Id)">@c.Category.Name</option>
+                    }
+                </select>
+            </div>
+        </PageHeader>
+
+        <div class="cols side">
+            <div>
+                <section class="card" style="overflow:hidden">
+                    @if (_mode == 2)
+                    {
+                        <div class="month">
+                            @foreach (var d in ScheduleForm.Order)
+                            {
+                                <div class="dow">@d.ToVietnameseShort()</div>
+                            }
+                            @for (var day = from; day <= to; day = day.AddDays(1))
+                            {
+                                var current = day;
+                                var events = _byDay[day].ToList();
+                                <div class="cell @(day.Month != _anchor.Month ? "out" : "") @(day == Today ? "today" : "") @(day == _selected ? "sel" : "")"
+                                     @onclick="() => Select(current)" role="button" aria-label="@Format.LongDate(day)">
+                                    <div class="num"><b>@day.Day</b> @if (_deadlines.Any(g => g.Plan.EndDate == current)) { <span class="flag" title="Hạn chót mục tiêu">⚑</span> }</div>
+                                    @foreach (var e in events.Take(3))
+                                    {
+                                        <button class="ev @Ui.StatusClass(e.Record.Occurrence.Status)" @onclick="() => _event = e" @onclick:stopPropagation>
+                                            <span class="t">@e.Record.Occurrence.DueAt.ToString("HH:mm")</span> <span class="n">@e.Record.HabitName</span>
+                                        </button>
+                                    }
+                                    @if (events.Count > 3) { <span class="more">+@(events.Count - 3) lượt</span> }
+                                    <div class="dots">@foreach (var e in events.Take(6)) { <i class="@Ui.StatusClass(e.Record.Occurrence.Status)"></i> }</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (_mode == 1)
+                    {
+                        <div class="week">
+                            @for (var day = from; day <= to; day = day.AddDays(1))
+                            {
+                                var current = day;
+                                var events = EventsOn(day);
+                                <div class="day @(day == _selected ? "sel" : "") @(day == Today ? "today" : "")">
+                                    <header @onclick="() => Select(current)" role="button" aria-label="@Format.LongDate(day)">
+                                        <span>@day.DayOfWeek.ToVietnameseShort()</span><b>@day.Day</b>
+                                        @if (_deadlines.Any(g => g.Plan.EndDate == current)) { <span class="flag" title="Hạn chót mục tiêu">⚑</span> }
+                                    </header>
+                                    <div class="events">
+                                        @foreach (var e in events)
+                                        {
+                                            <button class="ev @Ui.StatusClass(e.Record.Occurrence.Status)" @onclick="() => _event = e">
+                                                <span class="t">@e.Record.Occurrence.DueAt.ToString("HH:mm")–@e.Record.EndsAt.ToString("HH:mm")</span>
+                                                <span class="n" style="max-width:100%">@Ui.Emoji(e.Icon) @e.Record.HabitName</span>
+                                            </button>
+                                        }
+                                    </div>
+                                    <div class="dots">@foreach (var e in events.Take(6)) { <i class="@Ui.StatusClass(e.Record.Occurrence.Status)"></i> }</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        var events = EventsOn(_anchor);
+                        <div class="section agenda">
+                            @if (events.Count == 0)
+                            {
+                                <EmptyState Emoji="📅" Title="Ngày trống" Text="@(_anchor > Today ? "Chưa có lịch cho ngày này." : "Không có lượt nào cần làm trong ngày này.")" />
+                            }
+                            @foreach (var hour in events.GroupBy(e => e.Record.Occurrence.DueAt.Hour))
+                            {
+                                <div class="hour">
+                                    <b>@($"{hour.Key:00}:00")</b>
+                                    <div>
+                                        @foreach (var e in hour)
+                                        {
+                                            <TodayRow Item="new TodayItem(e.Record, e.Icon, 0, e.Record.Occurrence.DueDate < _anchor)" Editable="Ui.Recordable(e.Record, Today)"
+                                                      OnToggle="() => Record(e.Record)" OnValue="() => _event = e" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+                <div class="legend">
+                    <span><Icon Name="check" Class="success-text" /> Hoàn thành</span>
+                    <span><Icon Name="close" Class="danger-text" /> Bỏ lỡ</span>
+                    <span><Icon Name="clock" Class="muted" /> Chờ thực hiện</span>
+                    <span><span class="flag">⚑</span> Hạn chót mục tiêu</span>
+                </div>
+            </div>
+
+            <div>
+                @{
+                    var items = EventsOn(_selected);
+                    var stats = CompletionStats.Of(items.Select(i => i.Record.Occurrence), Now);
+                }
+                @if (_mode != 0)
+                {
+                    <section class="card section">
+                        <div class="section-head"><div><h3>@Format.LongDate(_selected)</h3><p>@(items.Count == 0 ? "Không có lượt nào" : $"{items.Count} lượt · {stats.RateText}")</p></div></div>
+                        @foreach (var g in _deadlines.Where(g => g.Plan.EndDate == _selected))
+                        {
+                            <div class="banner warning">Hạn chót của mục tiêu "@g.Plan.Name"</div>
+                        }
+                        @if (items.Count == 0)
+                        {
+                            <EmptyState Emoji="📅" Title="Ngày trống" Text="@(_selected > Today ? "Chưa có lịch cho ngày này." : "Không có lượt nào cần làm trong ngày này.")" />
+                        }
+                        <div>
+                            @foreach (var e in items)
+                            {
+                                <TodayRow Item="new TodayItem(e.Record, e.Icon, 0, false)" Editable="Ui.Recordable(e.Record, Today)"
+                                          OnToggle="() => Record(e.Record)" OnValue="() => _event = e" />
+                            }
+                        </div>
+                    </section>
+                }
+                else
+                {
+                    @foreach (var g in _deadlines.Where(g => g.Plan.EndDate == _selected))
+                    {
+                        <div class="banner warning">Hạn chót của mục tiêu "@g.Plan.Name"</div>
+                    }
+                }
+                @if (_journalNote is { Length: > 0 } note)
+                {
+                    <section class="card section">
+                        <div class="section-head"><div><h3>Ghi chú trong nhật ký</h3></div></div>
+                        <p class="text2" style="white-space:pre-wrap">@note</p>
+                    </section>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (_event is { } ev)
+{
+    var r = ev.Record;
+    var o = r.Occurrence;
+    var recordable = Ui.Recordable(r, Today);
+    <Modal Title="@($"{Ui.Emoji(ev.Icon)}  {r.HabitName}")" Subtitle="@($"{Format.Weekday(o.DueDate.DayOfWeek)} {o.DueAt:dd/MM} · {o.DueAt:HH:mm}–{r.EndsAt:HH:mm}")" Width="440" OnClose="() => _event = null">
+        <ChildContent>
+            <div class="stack tight text2">
+                <div><span class="dot" style="background:@Ui.Color(r.CategoryColor)"></span> @r.CategoryName · @r.PlanName</div>
+                <div>Thực tế @(o.ActualValue is { } a ? Format.Number(a) : "–") / @Format.Number(o.TargetSnapshot) @r.Unit
+                    · <span class="pill @Ui.PillClass(o.Status)">@o.Status.ToVietnamese()</span>@(o.BonusPoints > 0 ? " · ★ +1" : "")</div>
+                @if (!recordable)
+                {
+                    <div class="banner">@(o.DueDate > Today ? "Chưa đến ngày thực hiện lượt này nên chưa ghi được (BR04)."
+                        : $"Lượt này đã quá hạn ghi bù {HabitOccurrence.CatchUpDays} ngày hoặc thuộc mục tiêu không còn nhận kết quả.")</div>
+                }
+            </div>
+        </ChildContent>
+        <Footer>
+            <span class="spacer hide-mobile"></span>
+            @if (recordable)
+            {
+                <button class="btn" @onclick="() => { _progress = r; _event = null; }"><Icon Name="edit" /> Ghi tiến độ</button>
+                <button class="btn @(o.Status == OccurrenceStatus.Done ? "" : "primary")" @onclick="() => { _event = null; Record(r); }">
+                    <Icon Name="check" /> @(o.Status == OccurrenceStatus.Done ? "Bỏ đánh dấu" : "Đánh dấu hoàn thành")
+                </button>
+            }
+            else
+            {
+                <button class="btn primary" @onclick="() => _event = null">Đóng</button>
+            }
+        </Footer>
+    </Modal>
+}
+@if (_progress != null)
+{
+    <ProgressDialog Record="_progress" Closed="ProgressClosed" />
+}
+
+@code {
+    private sealed record CalendarEvent(OccurrenceRecord Record, string Icon);
+
+    private int _mode = 1;
+    private DateOnly _anchor, _selected;
+    private int? _categoryId;
+    private IReadOnlyList<CategorySummary> _categories = [];
+    private List<CalendarEvent> _events = [];
+    private ILookup<DateOnly, CalendarEvent> _byDay = Enumerable.Empty<CalendarEvent>().ToLookup(e => default(DateOnly));
+    private List<GoalProgress> _deadlines = [];
+    private string _subtitle = "";
+    private string? _journalNote;
+    private CalendarEvent? _event;
+    private OccurrenceRecord? _progress;
+
+    protected override void OnInitialized()
+    {
+        _anchor = _selected = App.Today;
+        base.OnInitialized();
+    }
+
+    private (DateOnly From, DateOnly To) Range()
+    {
+        var monthStart = Ui.WeekStart(new DateOnly(_anchor.Year, _anchor.Month, 1));
+        return _mode switch
+        {
+            0 => (_anchor, _anchor),
+            1 => (Ui.WeekStart(_anchor), Ui.WeekStart(_anchor).AddDays(6)),
+            _ => (monthStart, monthStart.AddDays(41)),
+        };
+    }
+
+    private string Title(DateOnly from, DateOnly to) => _mode switch
+    {
+        0 => Format.LongDate(_anchor),
+        1 => $"Tuần {ISOWeek.GetWeekOfYear(from.ToDateTime(TimeOnly.MinValue))} · {from:dd/MM} – {to:dd/MM/yyyy}",
+        _ => $"Tháng {_anchor.Month}, {_anchor.Year}",
+    };
+
+    protected override void Load()
+    {
+        var (from, to) = Range();
+        _categories = Services.Categories.List(Session);
+        // Một lượt có thể kéo dài tới 24 giờ và tiếp tục trong ngày đầu đang xem.
+        var rows = Services.Reports.Search(Session, new OccurrenceFilter(_mode == 2 ? from : from.AddDays(-1), to, _categoryId)).Rows
+            .Where(r => r.EndsAt > from.ToDateTime(TimeOnly.MinValue)).ToList();
+        var icons = Services.Reports.Board(Session).ToDictionary(b => b.Habit.Id, b => b.Habit.Icon);
+        _events = rows.Select(r => new CalendarEvent(r, icons.GetValueOrDefault(r.HabitId, Habit.DefaultIcon))).ToList();
+        _byDay = _events.ToLookup(e => e.Record.Occurrence.DueDate);
+        _deadlines = Services.Reports.Goals(Session)
+            .Where(g => g.Plan.Status is PlanStatus.Active or PlanStatus.Draft && g.Plan.EndDate >= from && g.Plan.EndDate <= to).ToList();
+        var dueHere = rows.Where(r => r.Occurrence.DueDate >= from).ToList();
+        var stats = CompletionStats.Of(dueHere.Select(r => r.Occurrence), Now);
+        _subtitle = rows.Count == 0 ? "Không có lượt nào trong khoảng này"
+            : $"{dueHere.Count} lượt · hoàn thành {stats.Done}/{stats.Due} lượt đã đến hạn ({stats.RateText})"
+              + (rows.Count > dueHere.Count ? $" · {rows.Count - dueHere.Count} lượt tiếp từ hôm trước" : "")
+              + (_deadlines.Count > 0 ? $" · {_deadlines.Count} hạn chót" : "");
+        if (_selected < from || _selected > to)
+            _selected = Today >= from && Today <= to ? Today : from;
+        LoadNote();
+    }
+
+    private void Select(DateOnly day)
+    {
+        _selected = day;
+        LoadNote();
+    }
+
+    /// <summary>Ghi chú nhật ký của ngày đang chọn (F4.1 – xem lại nhật ký các ngày trước).</summary>
+    private void LoadNote()
+    {
+        JournalView? journal = null;
+        if (_selected <= Today) App.Run(() => journal = Services.Journals.GetJournal(Session, _selected));
+        _journalNote = journal?.Note;
+    }
+
+    /// <summary>Lượt của một ngày; ở chế độ tuần, kể cả lượt bắt đầu từ hôm trước còn kéo sang.</summary>
+    private List<CalendarEvent> EventsOn(DateOnly day)
+    {
+        var midnight = day.ToDateTime(TimeOnly.MinValue);
+        return _events.Where(e => e.Record.Occurrence.DueDate == day || (_mode != 2 && e.Record.Occurrence.DueAt < midnight && e.Record.EndsAt > midnight))
+            .OrderBy(e => e.Record.Occurrence.DueAt).ToList();
+    }
+
+    private void Shift(int step)
+    {
+        _anchor = _mode switch { 0 => _anchor.AddDays(step), 1 => _anchor.AddDays(7 * step), _ => _anchor.AddMonths(step) };
+        if (_mode == 0) _selected = _anchor;
+        if (_mode == 1) _selected = _selected.AddDays(7 * step);
+        Reload();
+    }
+
+    private void GoToday()
+    {
+        _anchor = _selected = Today;
+        Reload();
+    }
+
+    private void ModeChanged(int mode)
+    {
+        _mode = mode;
+        _anchor = _selected;
+        Reload();
+    }
+
+    private void CategoryChanged(ChangeEventArgs e)
+    {
+        _categoryId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        Reload();
+    }
+
+    private void Record(OccurrenceRecord record)
+    {
+        var o = record.Occurrence;
+        if (!Ui.Recordable(record, Today))
+        {
+            App.Toast(o.DueDate > Today ? "Chưa đến ngày thực hiện lượt này nên chưa ghi được (BR04)."
+                : $"Lượt này đã quá hạn ghi bù {HabitOccurrence.CatchUpDays} ngày hoặc thuộc mục tiêu không còn nhận kết quả.", ToastKind.Info);
+            return;
+        }
+        var done = o.Status == OccurrenceStatus.Done;
+        if (Run(() => Services.Journals.Record(Session, o.Id, done ? 0 : o.TargetSnapshot),
+                done ? $"Đã bỏ đánh dấu \"{record.HabitName}\"" : $"Đã hoàn thành \"{record.HabitName}\""))
+            Reload();
+    }
+
+    private void ProgressClosed(bool saved)
+    {
+        _progress = null;
+        if (saved) Reload();
+    }
+}

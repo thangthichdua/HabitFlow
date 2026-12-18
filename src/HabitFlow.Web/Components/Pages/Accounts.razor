@@ -1,0 +1,161 @@
+@page "/accounts"
+@inherits PageBase
+
+<PageTitle>Tài khoản · HabitFlow</PageTitle>
+
+@if (Ready)
+{
+    <div class="page">
+        <PageHeader Title="Tài khoản người dùng" Subtitle="@($"{_users.Count} tài khoản · {_users.Count(u => u.IsLocked)} đang khóa")">
+            <button class="btn primary" @onclick="OpenCreate"><Icon Name="add" /> Thêm tài khoản</button>
+        </PageHeader>
+        <div class="banner">Quản trị viên chỉ quản lý tài khoản, không xem được thói quen, mục tiêu và nhật ký của người dùng (BR10).</div>
+
+        <section class="card section">
+            <div class="section-head"><div><h3>Danh sách tài khoản</h3></div></div>
+            <div class="table-wrap hide-mobile">
+                <table class="table">
+                    <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th class="num">Đăng nhập sai</th><th class="num">Ngày tạo</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var user in _users)
+                        {
+                            <tr>
+                                <td class="strong">@user.Username</td>
+                                <td>@user.FullName</td>
+                                <td>@(user.IsAdmin ? "Quản trị viên" : "Thành viên")</td>
+                                <td><span class="pill @(user.IsLocked ? "danger" : "success")">@(user.IsLocked ? "Đã khóa" : "Hoạt động")</span></td>
+                                <td class="num">@user.FailedLoginCount</td>
+                                <td class="num">@user.CreatedAt.ToString("dd/MM/yyyy")</td>
+                                <td class="num">@Actions(user)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="stack tight only-mobile">
+                @foreach (var user in _users)
+                {
+                    <div class="list-row">
+                        <div class="avatar">@Ui.Initials(user.FullName)</div>
+                        <div class="grow">
+                            <div class="strong ellipsis">@user.FullName</div>
+                            <div class="small muted">@user.Username · @(user.IsAdmin ? "Quản trị viên" : "Thành viên") · sai @user.FailedLoginCount lần</div>
+                            <span class="pill @(user.IsLocked ? "danger" : "success")">@(user.IsLocked ? "Đã khóa" : "Hoạt động")</span>
+                        </div>
+                        @Actions(user)
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@if (_create)
+{
+    <Modal Title="Thêm tài khoản" Subtitle="Tài khoản mới đăng nhập được ngay." Width="520" OnClose="() => _create = false">
+        <ChildContent>
+            <Field Label="Tên đăng nhập" Hint="3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới" Error="@_errors["Username"]">
+                <input class="input" placeholder="vd. nguyen.an" autocapitalize="none" @bind="_username" />
+            </Field>
+            <Field Label="Họ và tên" Error="@_errors["FullName"]"><input class="input" @bind="_fullName" /></Field>
+            <Field Label="Vai trò">
+                <select class="input" @bind="_role">
+                    <option value="@UserRole.Member">Thành viên (Member)</option>
+                    <option value="@UserRole.Admin">Quản trị viên (Admin)</option>
+                </select>
+            </Field>
+            <Field Label="Mật khẩu" Hint="@($"Ít nhất {AuthService.MinPasswordLength} ký tự")" Error="@_errors["NewPassword", "Password"]">
+                <input class="input" type="password" autocomplete="new-password" @bind="_password" />
+            </Field>
+        </ChildContent>
+        <Footer>
+            <span class="spacer hide-mobile"></span>
+            <button class="btn" @onclick="() => _create = false">Hủy</button>
+            <button class="btn primary" @onclick="Create"><Icon Name="check" /> Tạo tài khoản</button>
+        </Footer>
+    </Modal>
+}
+
+@if (_reset is { } target)
+{
+    <Modal Title="Đặt lại mật khẩu" Subtitle="@($"Mật khẩu mới cho \"{target.Username}\"; tài khoản cũng được mở khóa.")" Width="440" OnClose="() => _reset = null">
+        <ChildContent>
+            <Field Label="Mật khẩu mới" Hint="@($"Ít nhất {AuthService.MinPasswordLength} ký tự")" Error="@_errors["NewPassword", "ConfirmPassword"]">
+                <input class="input" type="password" autocomplete="new-password" @bind="_password" />
+            </Field>
+        </ChildContent>
+        <Footer>
+            <span class="spacer hide-mobile"></span>
+            <button class="btn" @onclick="() => _reset = null">Hủy</button>
+            <button class="btn primary" @onclick="ResetPassword"><Icon Name="key" /> Đặt lại</button>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private readonly FormErrors _errors = new("Username", "FullName", "NewPassword", "Password", "ConfirmPassword");
+    private IReadOnlyList<User> _users = [];
+    private bool _create;
+    private User? _reset;
+    private string _username = "", _fullName = "", _password = "";
+    private UserRole _role = UserRole.Member;
+
+    protected override bool? ForAdmin => true;
+
+    protected override void Load() => _users = Services.Accounts.List(Session);
+
+    private RenderFragment Actions(User user) => __builder =>
+    {
+        <Menu>
+            <Trigger><button class="icon-btn" aria-label="@($"Thao tác cho {user.Username}")"><Icon Name="more" /></button></Trigger>
+            <ChildContent>
+                <button @onclick="() => ToggleLockAsync(user)"><Icon Name="lock" /> @(user.IsLocked ? "Mở khóa" : "Khóa")</button>
+                <button @onclick="() => OpenReset(user)"><Icon Name="key" /> Đặt lại mật khẩu</button>
+            </ChildContent>
+        </Menu>
+    };
+
+    private void OpenCreate()
+    {
+        (_username, _fullName, _password, _role) = ("", "", "", UserRole.Member);
+        _errors.Clear();
+        _create = true;
+    }
+
+    private void Create()
+    {
+        if (Run(() => Services.Accounts.Create(Session, _username, _fullName, _role, _password), $"Đã tạo tài khoản \"{_username.Trim()}\"", _errors))
+        {
+            _create = false;
+            Reload();
+        }
+    }
+
+    private void OpenReset(User user)
+    {
+        _password = "";
+        _errors.Clear();
+        _reset = user;
+    }
+
+    private void ResetPassword()
+    {
+        var user = _reset!;
+        if (Run(() => Services.Accounts.ResetPassword(Session, user.Id, _password), $"Đã đặt lại mật khẩu và mở khóa \"{user.Username}\"", _errors))
+        {
+            _reset = null;
+            Reload();
+        }
+    }
+
+    private async Task ToggleLockAsync(User user)
+    {
+        var unlock = user.IsLocked;
+        if (!await App.AskAsync(unlock ? "Mở khóa tài khoản?" : "Khóa tài khoản?",
+                unlock ? $"\"{user.Username}\" sẽ đăng nhập lại được." : $"\"{user.Username}\" sẽ không đăng nhập được cho đến khi được mở khóa.",
+                unlock ? "Mở khóa" : "Khóa", danger: !unlock))
+            return;
+        if (Run(() => Services.Accounts.SetLocked(Session, user.Id, !unlock), unlock ? $"Đã mở khóa \"{user.Username}\"" : $"Đã khóa \"{user.Username}\""))
+            Reload();
+    }
+}

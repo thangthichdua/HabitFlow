@@ -1,0 +1,14 @@
+<div class="field @(Error != null ? "invalid" : "") @Class">
+    @if (Label != null) { <label>@Label</label> }
+    @ChildContent
+    @if (Error != null) { <span class="error">@Error</span> }
+    else if (Hint != null) { <span class="hint">@Hint</span> }
+</div>
+
+@code {
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

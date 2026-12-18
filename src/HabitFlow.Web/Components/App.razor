@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="system" data-accent="indigo">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#5B5BEB" />
+    <base href="/" />
+    <title>HabitFlow</title>
+    <link rel="icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" href="logo.png" />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["HabitFlow.Web.styles.css"]" />
+    <script src="@Assets["app.js"]"></script>
+    <ImportMap />
+    <HeadOutlet @rendermode="Interactive" />
+</head>
+
+<body>
+    <Routes @rendermode="Interactive" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    // Không prerender: phiên đăng nhập nằm trong bộ nhớ trình duyệt, chỉ đọc được khi circuit đã kết nối.
+    private static readonly IComponentRenderMode Interactive = new InteractiveServerRenderMode(prerender: false);
+}

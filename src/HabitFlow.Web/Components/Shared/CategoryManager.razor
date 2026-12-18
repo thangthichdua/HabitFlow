@@ -1,0 +1,107 @@
+@* F2.1 – danh mục do người dùng tự tạo: thêm, đổi tên/màu, sắp xếp lên/xuống, xóa (BR09). *@
+@inject AppState App
+
+<Modal Title="Danh mục" Subtitle="Nhóm các thói quen theo lĩnh vực; thứ tự ở đây là thứ tự hiển thị khắp ứng dụng." Width="600" OnClose="() => Closed.InvokeAsync(_changed)">
+    <ChildContent>
+        <div class="label-caps">Danh sách</div>
+        @if (_items.Count == 0)
+        {
+            <EmptyState Emoji="📁" Title="Chưa có danh mục" Text="Tạo danh mục đầu tiên (ví dụ Sức khỏe, Học tập) rồi thêm thói quen vào đó." />
+        }
+        <div class="stack tight">
+            @for (var i = 0; i < _items.Count; i++)
+            {
+                var item = _items[i];
+                var index = i;
+                <div class="list-row clickable @(item.Category.Id == _editing ? "selected" : "")" @onclick="() => Edit(item)">
+                    <span class="dot" style="background:@Ui.Color(item.Category.Color);width:14px;height:14px"></span>
+                    <span class="strong grow ellipsis">@item.Category.Name</span>
+                    <span class="pill">@item.HabitCount thói quen</span>
+                    <span @onclick:stopPropagation class="row" style="gap:0">
+                        <button class="icon-btn" aria-label="Lên" disabled="@(index == 0)" @onclick="() => Move(item, -1)"><Icon Name="up" /></button>
+                        <button class="icon-btn" aria-label="Xuống" disabled="@(index == _items.Count - 1)" @onclick="() => Move(item, 1)"><Icon Name="down" /></button>
+                        <button class="icon-btn danger" aria-label="@($"Xóa {item.Category.Name}")" @onclick="() => DeleteAsync(item)"><Icon Name="delete" /></button>
+                    </span>
+                </div>
+            }
+        </div>
+
+        <div class="label-caps">@(_editing is null ? "Thêm danh mục" : $"Sửa \"{_items.FirstOrDefault(c => c.Category.Id == _editing)?.Category.Name}\"")</div>
+        <Field Label="Tên danh mục" Error="@_errors["Name", "Color"]">
+            <input class="input" placeholder="vd. Sức khỏe" @bind="_name" />
+        </Field>
+        <div class="swatches" role="radiogroup" aria-label="Màu">
+            @foreach (var color in Ui.CategoryColors)
+            {
+                <button type="button" role="radio" aria-checked="@(color == _color)" aria-label="@color" class="@(color == _color ? "on" : "")" style="background:@color" @onclick="() => _color = color">
+                    @if (color == _color) { <Icon Name="check" /> }
+                </button>
+            }
+        </div>
+        <div class="row">
+            <button class="btn primary" @onclick="Save"><Icon Name="@(_editing is null ? "add" : "check")" /> @(_editing is null ? "Thêm danh mục" : "Lưu thay đổi")</button>
+            @if (_editing != null) { <button class="btn ghost" @onclick="() => Edit(null)">Bỏ chọn</button> }
+        </div>
+    </ChildContent>
+    <Footer>
+        <span class="spacer hide-mobile"></span>
+        <button class="btn primary" @onclick="() => Closed.InvokeAsync(_changed)">Xong</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback<bool> Closed { get; set; }
+    private readonly FormErrors _errors = new("Name", "Color");
+    private IReadOnlyList<CategorySummary> _items = [];
+    private int? _editing;
+    private string _name = "", _color = Ui.CategoryColors[0];
+    private bool _changed;
+
+    protected override void OnInitialized()
+    {
+        Reload();
+        Edit(null);
+    }
+
+    private void Reload() => App.Run(() => _items = App.Services.Categories.List(App.Session!));
+
+    private void Edit(CategorySummary? item)
+    {
+        _editing = item?.Category.Id;
+        _name = item?.Category.Name ?? "";
+        _color = item is null ? Ui.CategoryColors[_items.Count % Ui.CategoryColors.Length] : Ui.Color(item.Category.Color);
+        _errors.Clear();
+    }
+
+    private void Move(CategorySummary item, int direction)
+    {
+        if (App.Run(() => App.Services.Categories.Move(App.Session!, item.Category.Id, direction)))
+        {
+            _changed = true;
+            Reload();
+        }
+    }
+
+    private async Task DeleteAsync(CategorySummary item)
+    {
+        if (await App.AskAsync("Xóa danh mục?", $"Xóa danh mục \"{item.Category.Name}\"? Danh mục còn thói quen sẽ không xóa được (BR09).", "Xóa", danger: true)
+            && App.Run(() => App.Services.Categories.Delete(App.Session!, item.Category.Id), $"Đã xóa \"{item.Category.Name}\""))
+        {
+            _changed = true;
+            Reload();
+            Edit(null);
+        }
+    }
+
+    private void Save()
+    {
+        var session = App.Session!;
+        var ok = _editing is int id
+            ? App.Run(() => App.Services.Categories.Update(session, id, _name, _color), "Đã lưu danh mục", _errors)
+            : App.Run(() => App.Services.Categories.Create(session, _name, _color), $"Đã thêm \"{_name.Trim()}\"", _errors);
+        if (!ok) return;
+        _changed = true;
+        Reload();
+        Edit(null);
+    }
+}

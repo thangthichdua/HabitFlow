@@ -1,0 +1,30 @@
+@{
+    var r = Item.Record;
+    var o = r.Occurrence;
+    var done = o.Status == OccurrenceStatus.Done;
+}
+<div class="task @(done ? "done" : "")">
+    <button type="button" class="check @(done ? "done" : "")" disabled="@(!Editable)" @onclick="OnToggle"
+            aria-label="@((done ? "Bỏ đánh dấu " : "Đánh dấu hoàn thành ") + r.HabitName)" aria-pressed="@done">
+        <Icon Name="check" />
+    </button>
+    <div class="emoji-bubble" style="@Ui.Bubble(r.CategoryColor)">@Ui.Emoji(Item.Icon)</div>
+    <div class="grow">
+        <div class="name ellipsis">@r.HabitName</div>
+        <div class="meta ellipsis">
+            @(Item.IsCatchUp ? o.DueAt.ToString("dd/MM ") : "")@o.DueAt.ToString("HH:mm")–@r.EndsAt.ToString("HH:mm") · @r.PlanName@(Item.Streak > 0 ? $" · 🔥 {Item.Streak}" : "")@(o.BonusPoints > 0 ? " · ★ +1" : "")
+        </div>
+    </div>
+    @if (o.Status == OccurrenceStatus.Missed)
+    {
+        <span class="pill danger">Bỏ lỡ</span>
+    }
+    <button type="button" class="value-btn" @onclick="OnValue" aria-label="@($"Ghi tiến độ {r.HabitName}")">@Ui.Progress(r)</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TodayItem Item { get; set; } = null!;
+    [Parameter] public bool Editable { get; set; } = true;
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [Parameter] public EventCallback OnValue { get; set; }
+}

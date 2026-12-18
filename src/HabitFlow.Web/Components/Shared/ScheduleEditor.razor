@@ -1,0 +1,68 @@
+<div class="stack tight">
+    <Seg Items="@(["Hằng ngày", "Hằng tuần", "Tùy chỉnh"])" @bind-Value="Form.Frequency" Class="block" />
+    @if (Form.Frequency == 1)
+    {
+        <Field Hint="Chọn các thứ trong tuần sẽ thực hiện" Error="@Errors["Weekdays", "Weekdays"]">
+            <div class="weekdays">
+                @foreach (var day in ScheduleForm.Order)
+                {
+                    <button type="button" class="@(Form.Days.Contains(day) ? "on" : "")" aria-pressed="@Form.Days.Contains(day)"
+                            @onclick="() => { if (!Form.Days.Remove(day)) Form.Days.Add(day); }">@day.ToVietnameseShort()</button>
+                }
+            </div>
+        </Field>
+    }
+    @if (Form.Frequency == 2)
+    {
+        <Seg Items="@(["Theo chu kỳ", "Ngày trong tháng"])" @bind-Value="Form.CustomKind" />
+        @if (Form.CustomKind == 0)
+        {
+            <div class="form-grid keep">
+                <Field Label="Lặp lại mỗi" Error="@Errors["IntervalValue", "Value"]">
+                    <input class="input" inputmode="decimal" placeholder="1,5" @bind="Form.Every" />
+                </Field>
+                <Field Label="Đơn vị" Error="@Errors["IntervalUnit"]">
+                    <select class="input" @bind="Form.Unit">
+                        @foreach (var unit in Enum.GetValues<IntervalUnit>())
+                        {
+                            <option value="@unit">@unit.ToVietnamese()</option>
+                        }
+                    </select>
+                </Field>
+            </div>
+        }
+        else
+        {
+            <Field Label="Ngày trong tháng" Hint="Tháng ngắn hơn: dời về ngày cuối tháng" Error="@Errors["MonthDay", "Day"]">
+                <input class="input" inputmode="numeric" @bind="Form.MonthDay" style="max-width:140px" />
+            </Field>
+        }
+    }
+    <div class="form-grid keep">
+        <Field Label="Ngày bắt đầu" Error="@Errors[nameof(PlanHabit.ScheduleStartDate)]">
+            <input class="input" type="date" min="@Form.PlanStart.ToString("yyyy-MM-dd")" max="@Form.PlanEnd.ToString("yyyy-MM-dd")" @bind="Form.StartDate" />
+        </Field>
+        <Field Label="Giờ bắt đầu" Error="@Errors["StartTime"]">
+            <input class="input" type="time" @bind="Form.Time" />
+        </Field>
+        <Field Label="Thời lượng (phút)" Error="@Errors["DurationMinutes"]">
+            <input class="input" inputmode="numeric" @bind="Form.Duration" />
+        </Field>
+        <Field Label="@($"Mục tiêu mỗi lượt{(string.IsNullOrWhiteSpace(Unit) ? "" : $" ({Unit})")}")" Error="@Errors["TargetValue"]">
+            <input class="input" inputmode="decimal" @bind="Form.Target" />
+        </Field>
+    </div>
+    <div class="toggle-row">
+        <Switch @bind-Value="Form.Remind" Label="Nhắc trước giờ thực hiện" />
+        <span class="grow">Nhắc trước giờ thực hiện</span>
+        <input class="input" style="width:80px" inputmode="numeric" disabled="@(!Form.Remind)" aria-label="Số phút nhắc trước" @bind="Form.RemindMinutes" />
+        <span class="text2">phút</span>
+    </div>
+    @if (Errors["ReminderMinutesBefore"] is { } remindError) { <span class="error small danger-text">@remindError</span> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ScheduleForm Form { get; set; } = null!;
+    [Parameter, EditorRequired] public FormErrors Errors { get; set; } = null!;
+    [Parameter] public string? Unit { get; set; }
+}

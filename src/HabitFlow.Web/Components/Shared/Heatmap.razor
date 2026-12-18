@@ -1,0 +1,20 @@
+<div class="heat" role="img" aria-label="Lịch sử 16 tuần">
+    @foreach (var c in Cells)
+    {
+        <i style="@Style(c)" title="@($"{c.Day:dd/MM/yyyy}: " + (c.Scheduled ? $"{c.Done}/{c.Due} lượt" : "không có lịch"))"></i>
+    }
+</div>
+
+@code {
+    public sealed record Cell(DateOnly Day, int Due, int Done, bool Scheduled);
+    [Parameter] public IReadOnlyList<Cell> Cells { get; set; } = [];
+    [Parameter] public string? Color { get; set; }
+
+    private string Style(Cell c)
+    {
+        if (!c.Scheduled || c.Due == 0) return "";
+        if (c.Done == 0) return "background:var(--danger-soft)";
+        var strength = c.Done >= c.Due ? 100 : 45;
+        return $"background:color-mix(in srgb,{Ui.Color(Color)} {strength}%,var(--surface))";
+    }
+}

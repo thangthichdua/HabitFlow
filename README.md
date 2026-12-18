@@ -25,6 +25,16 @@ xóa tệp `habitflow.db` rồi chạy lại.
 | `binh` | `Binh@123` | Thành viên – chứng minh dữ liệu tách theo người dùng |
 | `admin` | `Admin@123` | Quản trị viên – chỉ quản lý tài khoản |
 
+### Bản web (desktop + điện thoại)
+
+```powershell
+dotnet run --project src/HabitFlow.Web --launch-profile http
+```
+
+Mở `http://localhost:5225`, hoặc bấm đúp `ChayHabitFlowWeb.bat`: tự build, bật máy chủ (cửa sổ thu nhỏ, đóng nó để tắt) rồi mở trình duyệt. Dùng chung BLL/DAL/Domain với bản WinForms nhưng có CSDL riêng (`src/HabitFlow.Web/bin/.../Data/habitflow.db`).
+Mở trên điện thoại cùng mạng LAN: chạy thêm `--urls http://0.0.0.0:5225` rồi vào `http://<IP máy>:5225`.
+Nhắc giờ chỉ hiện khi tab còn mở.
+
 Phím tắt: `Ctrl+1…6` chuyển trang, `Ctrl+N` thêm thói quen, `Esc` đóng hộp thoại.
 
 ## Kiểm thử
@@ -46,5 +56,6 @@ Unit test (Domain + Service với mock) và integration test (SQLite thật + d�
 | `src/HabitFlow.BLL` | Service theo use case, phân quyền, giao diện repository / Unit of Work, `IReportExporter` |
 | `src/HabitFlow.DAL` | SQLite + Dapper, repository, Unit of Work, nâng cấp lược đồ, dữ liệu mẫu |
 | `src/HabitFlow.GUI` | WinForms: Design System (`Design/`), component tự vẽ (`Controls/`, `Views/`), trang (`Pages/`), hộp thoại (`Dialogs/`), adapter xuất Excel/PDF (`Export/`) |
+| `src/HabitFlow.Web` | Blazor Server: trang (`Components/Pages/`), component (`Components/Shared/`), trạng thái phiên (`State/`), CSS responsive (`wwwroot/app.css`); dùng lại adapter xuất Excel/PDF của GUI |
 | `Database/schema.sql` | lược đồ 9 bảng |
 | `docs/` | phân tích, Design System giao diện, ma trận kiểm thử, đáp án dữ liệu mẫu |

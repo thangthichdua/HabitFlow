@@ -5,6 +5,8 @@ graphify-out/
 KeHoach_*.pdf
 KeHoach_*.tex
 ~$*
+docs/ui/StitchPrompts.md
+*Stitch*
 
 # .NET / Visual Studio
 bin/

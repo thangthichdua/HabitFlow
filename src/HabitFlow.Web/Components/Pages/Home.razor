@@ -1,0 +1,206 @@
+@page "/"
+@inherits PageBase
+
+<PageTitle>Tổng quan · HabitFlow</PageTitle>
+
+@if (Ready)
+{
+    var todays = _items.Where(i => !i.IsCatchUp).ToList();
+    var catchUp = _items.Where(i => i.IsCatchUp).ToList();
+    var done = todays.Count(i => i.Record.Occurrence.Status == OccurrenceStatus.Done);
+    var left = todays.Count - done;
+    <div class="page">
+        <PageHeader Title="@($"{Format.Greeting(Now)}, {Ui.GivenName(Session.FullName)}")"
+                    Subtitle="@($"{Format.LongDate(Today)} · " + (todays.Count == 0 ? "hôm nay không có lịch" : left == 0 ? "bạn đã hoàn thành mọi việc hôm nay 🎉" : $"còn {left} việc cần làm hôm nay"))">
+            <button class="btn primary hide-mobile" @onclick="() => App.OpenHabit(null)"><Icon Name="add" /> Thói quen mới</button>
+            <a class="btn hide-mobile" href="calendar"><Icon Name="calendar" /> Mở lịch</a>
+        </PageHeader>
+
+        @{
+            var recent = Ui.Sum(_last7);
+            var before = Ui.Sum(_prev7);
+            var delta = recent.Rate is { } a && before.Rate is { } b ? a - b : (decimal?)null;
+            var best = _board.Where(i => !i.Habit.IsArchived).OrderByDescending(i => i.Streak.Current).FirstOrDefault();
+        }
+        <div class="grid kpis" style="--min:220px">
+            <Kpi Label="Hoàn thành hôm nay" Value="@(todays.Count == 0 ? "—" : $"{done}/{todays.Count}")"
+                 Caption="@(todays.Count == 0 ? "Không có lịch hôm nay" : $"{Math.Round(100m * done / todays.Count)}% · còn {left} việc")"
+                 Ring="@(todays.Count == 0 ? null : 100m * done / todays.Count)" IconName="check" />
+            <Kpi Label="Tỷ lệ 7 ngày qua" Value="@recent.RateText" IconName="stats" Tone="success"
+                 Caption="@(delta is { } d ? $"{(d >= 0 ? "▲" : "▼")} {Format.Number(Math.Abs(d))} điểm so với 7 ngày trước" : $"{recent.Done}/{recent.Due} lượt đã đến hạn")" />
+            <Kpi Label="Chuỗi tốt nhất" Value="@(best is { Streak.Current: > 0 } ? $"{best.Streak.Current}" : "0")" Emoji="🔥" Tone="flame"
+                 Caption="@(best is { Streak.Current: > 0 } ? $"lượt liên tiếp · {best.Habit.Name}" : "Hoàn thành liên tiếp để tạo chuỗi")" />
+            <Kpi Label="Điểm thưởng tháng này" Value="@Ui.Sum(_month).BonusPoints.ToString()" IconName="star" Tone="gold" Caption="Hoàn thành trước giờ hẹn được +1" />
+        </div>
+
+        <div class="cols">
+            <div>
+                <section class="card section">
+                    <div class="section-head">
+                        <div>
+                            <h3>Việc hôm nay</h3>
+                            @if (todays.Count > 0) { <p>@done/@todays.Count lượt đã xong</p> }
+                        </div>
+                        <div class="actions"><Seg Items="@(["Tất cả", "Cần làm", "Đã xong"])" @bind-Value="_filter" /></div>
+                    </div>
+                    @{ var shown = todays.Where(Keep).ToList(); }
+                    @if (todays.Count == 0)
+                    {
+                        <EmptyState Emoji="🌤" Title="Hôm nay bạn rảnh tay" Text="Chưa có lượt nào trong lịch hôm nay. Tạo mục tiêu và đặt lịch cho thói quen để bắt đầu.">
+                            <a class="btn soft" href="goals"><Icon Name="goals" /> Lập mục tiêu</a>
+                        </EmptyState>
+                    }
+                    else if (shown.Count == 0)
+                    {
+                        <EmptyState Emoji="@(_filter == 1 ? "🎉" : "⏳")" Title="@(_filter == 1 ? "Xong hết rồi!" : "Chưa có lượt nào xong")"
+                                    Text="@(_filter == 1 ? "Mọi việc hôm nay đã hoàn thành. Nghỉ ngơi thôi." : "Bấm vào vòng tròn bên trái mỗi việc để đánh dấu hoàn thành.")" />
+                    }
+                    <div>
+                        @foreach (var item in shown)
+                        {
+                            <TodayRow Item="item" OnToggle="() => Toggle(item)" OnValue="() => _progress = item.Record" />
+                        }
+                        @if (catchUp.Count > 0)
+                        {
+                            <div class="catchup">GHI BÙ · CÒN HẠN @HabitOccurrence.CatchUpDays NGÀY</div>
+                            @foreach (var item in catchUp.Where(Keep))
+                            {
+                                <TodayRow Item="item" OnToggle="() => Toggle(item)" OnValue="() => _progress = item.Record" />
+                            }
+                        }
+                    </div>
+                </section>
+
+                <section class="card section">
+                    <div class="section-head">
+                        <div><h3>Ghi chú hôm nay</h3><p>Cảm nhận, điều làm tốt, điều cần cải thiện — lưu vào nhật ký ngày.</p></div>
+                        <div class="actions small muted">@(_noteDraft != _note ? "Chưa lưu · tự lưu khi rời ô" : _noteStatus)</div>
+                    </div>
+                    <textarea class="input" rows="3" placeholder="Hôm nay bạn thấy thế nào?" @bind="_noteDraft" @bind:event="oninput" @onblur="SaveNote"></textarea>
+                </section>
+            </div>
+
+            <div>
+                @{
+                    var past = _week.Where(w => w.Start <= Today).ToList();
+                    var weekStats = new CompletionStats(past.Sum(w => w.Scheduled), past.Sum(w => w.Stats.Done), 0);
+                }
+                <section class="card section">
+                    <div class="section-head">
+                        <div>
+                            <h3>Tiến độ tuần</h3>
+                            <p>Tuần @ISOWeek.GetWeekOfYear(_week[0].Start.ToDateTime(TimeOnly.MinValue)) · @(weekStats.Due == 0 ? "chưa có lượt đến hạn" : $"trung bình {weekStats.RateText}")</p>
+                        </div>
+                    </div>
+                    <WeekBars Today="Today" Points="@_week.Select(w => new WeekBars.Point(w.Start, w.Scheduled, w.Stats.Done)).ToList()" />
+                </section>
+
+                @{ var active = _goals.Where(g => g.Plan.Status == PlanStatus.Active).OrderByDescending(g => g.Plan.Priority).ThenBy(g => g.Plan.EndDate).ToList(); }
+                <section class="card section">
+                    <div class="section-head">
+                        <div><h3>Mục tiêu đang theo đuổi</h3></div>
+                        <div class="actions"><a href="goals" class="small strong">Xem tất cả</a></div>
+                    </div>
+                    @if (active.Count == 0)
+                    {
+                        <EmptyState Title="Chưa có mục tiêu nào đang chạy" Text="Gom các thói quen vào một mục tiêu có hạn chót để theo dõi tiến độ.">
+                            <a class="btn soft" href="goals"><Icon Name="add" /> Tạo mục tiêu</a>
+                        </EmptyState>
+                    }
+                    @foreach (var goal in active.Take(3))
+                    {
+                        <a href="goals" class="stack tight" style="color:inherit;padding:4px 0">
+                            <div class="row"><span class="strong grow ellipsis">@goal.Plan.Name</span><span class="small muted nowrap">@Format.Deadline(goal.Plan.StartDate, goal.Plan.EndDate, Today)</span></div>
+                            <div class="bar"><i style="width:@Ui.Pct(goal.Percent)%"></i></div>
+                            <div class="stat-line"><span>@goal.Stats.Done/@goal.Total lượt</span><span>@Format.Percent(goal.Percent)</span></div>
+                        </a>
+                    }
+                </section>
+
+                <section class="card section">
+                    <div class="section-head"><div><h3>Chuỗi đang giữ</h3><p>Số lượt hoàn thành liên tiếp, không tính ngày không có lịch.</p></div></div>
+                    @{ var streaks = _board.Where(b => b.Streak.Current > 0 && !b.Habit.IsArchived).OrderByDescending(b => b.Streak.Current).Take(4).ToList(); }
+                    @if (streaks.Count == 0) { <p class="muted">Chưa có chuỗi nào — hoàn thành liên tiếp để bắt đầu.</p> }
+                    @foreach (var s in streaks)
+                    {
+                        <div class="rank">
+                            <div class="emoji-bubble" style="@Ui.Bubble(s.Category.Color)">@Ui.Emoji(s.Habit.Icon)</div>
+                            <div class="grow"><div class="strong ellipsis">@s.Habit.Name</div><div class="small muted">dài nhất @s.Streak.Longest lượt</div></div>
+                            <span class="rate" style="color:var(--flame)">🔥 @s.Streak.Current</span>
+                        </div>
+                    }
+                </section>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_progress != null)
+{
+    <ProgressDialog Record="_progress" Closed="ProgressClosed" />
+}
+
+@code {
+    private IReadOnlyList<HabitBoardItem> _board = [];
+    private IReadOnlyList<PeriodRow> _week = [], _last7 = [], _prev7 = [], _month = [];
+    private IReadOnlyList<GoalProgress> _goals = [];
+    private List<TodayItem> _items = [];
+    private int _filter;
+    private string _note = "", _noteDraft = "", _noteStatus = "";
+    private OccurrenceRecord? _progress;
+
+    protected override void Load()
+    {
+        var weekStart = Ui.WeekStart(Today);
+        _board = Services.Reports.Board(Session);
+        var journal = Services.Journals.GetToday(Session);
+        _week = Services.Reports.Daily(Session, weekStart, weekStart.AddDays(6));
+        _last7 = Services.Reports.Daily(Session, Today.AddDays(-6), Today);
+        _prev7 = Services.Reports.Daily(Session, Today.AddDays(-13), Today.AddDays(-7));
+        _month = Services.Reports.Daily(Session, new DateOnly(Today.Year, Today.Month, 1), Today);
+        _goals = Services.Reports.Goals(Session);
+        var byHabit = _board.ToDictionary(b => b.Habit.Id);
+        _items = journal.Rows
+            .Select(r => new TodayItem(r.Record, byHabit.TryGetValue(r.Record.HabitId, out var b) ? b.Habit.Icon : Habit.DefaultIcon,
+                b?.Streak.Current ?? 0, r.IsCatchUp))
+            .OrderBy(i => i.Record.Occurrence.DueAt)
+            .ToList();
+        if (_noteDraft == _note) _noteDraft = journal.Note ?? "";
+        _note = journal.Note ?? "";
+    }
+
+    private bool Keep(TodayItem i) => _filter switch
+    {
+        1 => i.Record.Occurrence.Status != OccurrenceStatus.Done,
+        2 => i.Record.Occurrence.Status == OccurrenceStatus.Done,
+        _ => true,
+    };
+
+    /// <summary>Một chạm: chưa đạt → ghi bằng mục tiêu; đã đạt → bỏ đánh dấu (ghi 0).</summary>
+    private void Toggle(TodayItem item)
+    {
+        var o = item.Record.Occurrence;
+        var done = o.Status == OccurrenceStatus.Done;
+        var bonus = !done && o.DueAt > Now && !item.IsCatchUp;
+        if (Run(() => Services.Journals.Record(Session, o.Id, done ? 0 : o.TargetSnapshot),
+                done ? $"Đã bỏ đánh dấu \"{item.Record.HabitName}\""
+                    : bonus ? $"Hoàn thành \"{item.Record.HabitName}\" trước giờ hẹn · +1 điểm thưởng" : $"Đã hoàn thành \"{item.Record.HabitName}\""))
+            Reload();
+    }
+
+    private void SaveNote()
+    {
+        if (_noteDraft == _note) return;
+        if (Run(() => Services.Journals.SaveNote(Session, _noteDraft)))
+        {
+            _note = _noteDraft;
+            _noteStatus = $"Đã lưu lúc {Now:HH:mm}";
+        }
+    }
+
+    private void ProgressClosed(bool saved)
+    {
+        _progress = null;
+        if (saved) Reload();
+    }
+}
