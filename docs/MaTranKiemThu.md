@@ -65,16 +65,17 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 | IT11 | Dashboard | Lịch hôm nay và chuỗi theo từng thói quen |
 | IT12 | Lên lịch vào mục tiêu đang chạy | Chỉ sinh lượt tương lai; không xóa được thói quen đã dùng |
 | IT13 | Nâng cấp CSDL | Tệp CSDL phiên bản cũ được nâng cấp tại chỗ, giữ nguyên dữ liệu |
+| IT14 | Mở rộng (OCP) | Kiểu lặp mới `LastWorkdayRecurrence` đăng ký từ ngoài: kích hoạt, lưu và đọc lại từ CSDL đúng; `src/` không đổi dòng nào |
 | HabitStartDate | Ngày bắt đầu riêng (BR01) | Lưu/đọc lại đúng; là mốc cho xem trước, kích hoạt và sửa; ngoài thời hạn mục tiêu bị từ chối |
 | RememberedLogin | Ghi nhớ đăng nhập | Dùng dữ liệu tài khoản mới nhất; token bị thu hồi khi đăng xuất, đổi mật khẩu, bị khóa |
 
-## Kiểm tra đột biến (mutation) – Cổng K1, 30/11/2026
+## Kiểm tra đột biến (mutation) – Cổng K1, 30/11/2026, chạy lại 28/12/2026
 
-Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit test; đột biến "sống sót" nghĩa là bộ test có lỗ hổng.
+Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit test; đột biến "sống sót" nghĩa là bộ test có lỗ hổng. Số trong bảng là của lần chạy lại (118 unit + 16 integration).
 
 | Đột biến | Test FAIL | Kết quả |
 |----------|----------:|---------|
-| M1 BR03: `>=` thành `>` | 8 | Bị bắt |
+| M1 BR03: `>=` thành `>` | 9 | Bị bắt |
 | M2 BR02: chạm mép thành trùng | 2 | Bị bắt |
 | M3 BR04: ghi bù 2 → 3 ngày | 3 | Bị bắt |
 | M4 BR05: bỏ lỡ không cắt chuỗi | 3 | Bị bắt |
@@ -84,7 +85,7 @@ Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit tes
 | M8 BR01: nới giới hạn 3000 lượt | 1 | Bị bắt |
 | M9 BR09: cho gán danh mục của người khác | 1 | Bị bắt |
 
-## Kiểm tra đột biến tầng Service/DAL – Cổng K2, 30/11/2026
+## Kiểm tra đột biến tầng Service/DAL – Cổng K2, 30/11/2026, chạy lại 28/12/2026
 
 | Đột biến | Unit FAIL | Integration FAIL | Kết quả |
 |----------|----------:|-----------------:|---------|
@@ -92,6 +93,6 @@ Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit tes
 | B2 ACID: Dispose Commit thay vì Rollback | 0 | 1 | Bị bắt |
 | B3 BR10: bỏ kiểm lượt của người khác | 1 | 1 | Bị bắt |
 | B4 SQL: lấy kết quả cũ nhất thay vì mới nhất | 0 | 1 | Bị bắt (lần đầu **sống sót** → bổ sung IT08) |
-| B5 SQL: lọc "đến ngày" lệch 1 ngày | 0 | 1 | Bị bắt |
+| B5 SQL: lọc "đến ngày" lệch 1 ngày | 0 | 6 | Bị bắt |
 | B6 R3: bỏ lượt còn chờ | 0 | 1 | Bị bắt |
 | B7 BR02: không kiểm trùng khi kích hoạt | 1 | 0 | Bị bắt |

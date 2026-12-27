@@ -206,4 +206,24 @@ public class UiSupportIntegrationTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void IT14_NewRecurrenceKind_WorksEndToEnd_WithoutTouchingOldClasses()
+    {
+        using var db = new TestDatabase();
+        db.Rules.Register(LastWorkdayRecurrence.KindKey, _ => new LastWorkdayRecurrence());
+        var anna = db.Session("anna");
+        var reading = new HabitService(db.Work, db.Clock).List(anna).Single(h => h.Name == "Đọc sách");
+        var monthly = new PlanHabitInput(reading.Id, 20, new RecurrenceSpec(LastWorkdayRecurrence.KindKey), new TimeOnly(6, 30), 30, null);
+
+        var id = db.Plans().SaveDraft(anna, new PlanInput(null, "Tổng kết quý 1", new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31), null, [monthly]));
+        db.Plans().Activate(anna, id);
+
+        // Tra lịch 2027: 31/01 và 28/02 là Chủ Nhật nên lùi về Thứ Sáu 29/01, 26/02; 31/03 là Thứ Tư.
+        var dates = db.Reports.Search(anna, new OccurrenceFilter(From: new DateOnly(2027, 1, 1), To: new DateOnly(2027, 3, 31), HabitId: reading.Id)).Rows
+            .Select(r => r.Occurrence.DueAt).Order();
+        Assert.Equal([new DateTime(2027, 1, 29, 6, 30, 0), new DateTime(2027, 2, 26, 6, 30, 0), new DateTime(2027, 3, 31, 6, 30, 0)], dates);
+        // Đọc lại từ CSDL vẫn ra đúng lớp mới.
+        Assert.IsType<LastWorkdayRecurrence>(db.Plans().List(anna).Single(p => p.Id == id).Habits.Single().Rule);
+    }
 }

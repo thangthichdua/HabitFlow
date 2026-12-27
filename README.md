@@ -68,7 +68,7 @@ Compress-Archive publish/HabitFlow-Web publish/HabitFlow-Web-win-x64.zip -Force
 dotnet test
 ```
 
-Kết quả hiện tại: 118 unit test + 15 integration test, tất cả đạt.
+Kết quả hiện tại: 118 unit test + 16 integration test, tất cả đạt.
 
 Unit test (Domain + Service với mock) và integration test (SQLite thật + dữ liệu mẫu, số liệu đối chiếu đáp án tính tay trong
 `docs/DapAnDuLieuMau.md`). Ma trận truy vết quy tắc ↔ test: `docs/MaTranKiemThu.md`.

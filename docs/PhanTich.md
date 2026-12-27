@@ -35,19 +35,19 @@ Hủy, Kích hoạt, Hoàn tất, Xuất tệp chỉ là **nút** trên form nê
 
 | Chức năng | Tệp trong `src/HabitFlow.Web/Components` | Service (BLL) |
 |---|---|---|
-| F1.1 | `Layout/Login.razor` | `AuthService.Login`, `Register` |
-| F1.2, F1.3 | `Pages/Accounts.razor` | `AccountService` |
-| F1.4 | `Pages/Settings.razor` | `AuthService.UpdateProfile`, `ChangePassword` |
-| F2.1 | `Shared/CategoryManager.razor` | `CategoryService` |
-| F2.2 | `Pages/Habits.razor` | `ReportService.Board`, `HabitService` |
-| F2.3 | `Shared/HabitEditor.razor` | `HabitService`, `PlanService.ScheduleHabit` |
-| F3.1 | `Pages/Goals.razor` | `ReportService.Goals` |
-| F3.2 | `Shared/GoalEditor.razor` | `PlanService.SaveDraft`, `Preview`, `Activate`, `UpdateActive`, `Complete`, `Cancel` |
-| F3.3 | hộp lịch trong `Shared/GoalEditor.razor` + `Shared/ScheduleEditor.razor` | `RecurrenceRuleFactory.Create` (qua `PlanService`) |
-| F4.1 | `Pages/Home.razor`, `Shared/ProgressDialog.razor` | `JournalService.GetToday`, `Record`, `SaveNote` |
-| F4.2 | `Pages/Calendar.razor` | `ReportService.Search` |
-| F5.1 | `Pages/Stats.razor` | `ReportService.PlanVsActual`, `Retention`, `Incomplete`, `Search`; `IReportExporter` |
-| F5.2 | `Shared/HabitDetail.razor` | `ReportService.Search` |
+| F1.1 | `Layout/Frm000_dang_nhap.razor` | `AuthService.Login`, `Register` |
+| F1.2, F1.3 | `Pages/Frm007_ht_tai_khoan.razor` | `AccountService` |
+| F1.4 | `Pages/Frm006_ht_cai_dat.razor` | `AuthService.UpdateProfile`, `ChangePassword` |
+| F2.1 | `Shared/Frm008_dm_danh_muc.razor` | `CategoryService` |
+| F2.2 | `Pages/Frm002_dm_thoi_quen.razor` | `ReportService.Board`, `HabitService` |
+| F2.3 | `Shared/Frm009_dm_soan_thoi_quen.razor` | `HabitService`, `PlanService.ScheduleHabit` |
+| F3.1 | `Pages/Frm003_nv_muc_tieu.razor` | `ReportService.Goals` |
+| F3.2 | `Shared/Frm010_nv_soan_muc_tieu.razor` | `PlanService.SaveDraft`, `Preview`, `Activate`, `UpdateActive`, `Complete`, `Cancel` |
+| F3.3 | hộp lịch trong `Shared/Frm010_nv_soan_muc_tieu.razor` + `Shared/Frm011_nv_dat_lich.razor` | `RecurrenceRuleFactory.Create` (qua `PlanService`) |
+| F4.1 | `Pages/Frm001_nv_tong_quan.razor`, `Shared/ProgressDialog.razor` | `JournalService.GetToday`, `Record`, `SaveNote` |
+| F4.2 | `Pages/Frm004_nv_lich.razor` | `ReportService.Search` |
+| F5.1 | `Pages/Frm005_bc_thong_ke.razor` | `ReportService.PlanVsActual`, `Retention`, `Incomplete`, `Search`; `IReportExporter` |
+| F5.2 | `Shared/Frm012_bc_chi_tiet_thoi_quen.razor` | `ReportService.Search` |
 | (tự động) | `Layout/MainLayout.razor` | `ReminderService.CollectDue` |
 
 Mẫu giấy tương ứng với từng form: [`BieuMau.md`](BieuMau.md).
@@ -324,11 +324,11 @@ Một kho được vẽ lặp lại ở nhiều chỗ để các luồng không 
 
 Nguồn hai sơ đồ tuần tự: [`diagrams/sequence.tex`](diagrams/sequence.tex). Tên thông điệp là tên hàm thật, đặt breakpoint ở hàm đó thì Call Stack khớp thứ tự trên sơ đồ.
 
-**Tuần tự 1 – Kích hoạt mục tiêu (UC03)**: `GoalEditor.ActivateAsync` → `PlanService.Activate`. Khung `loop` là `Plan.GenerateSchedule`, khung `alt` là `ScheduleConflictDetector.EnsureNone`.
+**Tuần tự 1 – Kích hoạt mục tiêu (UC03)**: `Frm010_nv_soan_muc_tieu.ActivateAsync` → `PlanService.Activate`. Khung `loop` là `Plan.GenerateSchedule`, khung `alt` là `ScheduleConflictDetector.EnsureNone`.
 
 ![Tuần tự kích hoạt mục tiêu](diagrams/sequence-kich-hoat.png)
 
-**Tuần tự 2 – Ghi nhật ký một chạm (UC05)**: `Home.Toggle` → `JournalService.Record`. Khung `loop` là `foreach` trong `JournalService.Save`, khung `alt` là ba nhánh của `HabitOccurrence.RecordResult`.
+**Tuần tự 2 – Ghi nhật ký một chạm (UC05)**: `Frm001_nv_tong_quan.Toggle` → `JournalService.Record`. Khung `loop` là `foreach` trong `JournalService.Save`, khung `alt` là ba nhánh của `HabitOccurrence.RecordResult`.
 
 ![Tuần tự ghi nhật ký](diagrams/sequence-ghi-nhat-ky.png)
 
