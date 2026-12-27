@@ -5,19 +5,27 @@ Hệ thống quản lý mục tiêu và thói quen cá nhân (Habit Tracker): t�
 
 Bài tập lớn học phần Lập trình hướng đối tượng (MI4090), đề tài Xây dựng Hệ thống Thông tin Quản lý.
 
+Sản phẩm chính là **bản web** (`src/HabitFlow.Web`, Blazor Server). Bản WinForms (`src/HabitFlow.GUI`) dùng chung BLL/DAL/Domain, giữ lại để
+chứng minh đổi giao diện không phải sửa tầng nghiệp vụ.
+
 ## Chạy ứng dụng
 
-Yêu cầu: Windows 10/11, .NET SDK 10.
+### Cách 1 – Gói đã đóng gói (không cần cài .NET)
+
+Giải nén `HabitFlow-Web-win-x64.zip`, bấm đúp `ChayUngDung.bat`. Trình duyệt tự mở `http://localhost:5225`; đóng cửa sổ "HabitFlow Web" trên
+taskbar để tắt. Yêu cầu Windows 10/11 64-bit.
+
+### Cách 2 – Từ mã nguồn
+
+Yêu cầu Windows 10/11, .NET SDK 10. Bấm đúp `ChayHabitFlowWeb.bat`, hoặc:
 
 ```powershell
-dotnet run --project src/HabitFlow.GUI
+dotnet run --project src/HabitFlow.Web --launch-profile http
 ```
 
-Hoặc bấm đúp `ChayHabitFlow.bat` ở thư mục gốc: tự build rồi mở ứng dụng (cùng CSDL với lệnh trên).
+rồi mở `http://localhost:5225`.
 
-Lần chạy đầu, ứng dụng tự tạo CSDL SQLite (`bin/.../Data/habitflow.db`, cấu hình trong `appsettings.json`) và nạp dữ liệu mẫu
-lấy **hôm nay** làm mốc. Tệp CSDL tạo từ phiên bản cũ được nâng cấp tại chỗ. Muốn nạp lại dữ liệu mẫu từ đầu: đóng ứng dụng,
-xóa tệp `habitflow.db` rồi chạy lại.
+### Tài khoản mẫu
 
 | Tài khoản | Mật khẩu | Vai trò |
 |---|---|---|
@@ -25,17 +33,34 @@ xóa tệp `habitflow.db` rồi chạy lại.
 | `binh` | `Binh@123` | Thành viên – chứng minh dữ liệu tách theo người dùng |
 | `admin` | `Admin@123` | Quản trị viên – chỉ quản lý tài khoản |
 
-### Bản web (desktop + điện thoại)
+### Cơ sở dữ liệu và cấu hình
 
-```powershell
-dotnet run --project src/HabitFlow.Web --launch-profile http
-```
+- Lần chạy đầu, ứng dụng tự tạo CSDL SQLite `Data/habitflow.db` cạnh tệp chạy và nạp 643 bản ghi mẫu, lấy **hôm nay** làm mốc.
+  Tệp CSDL của phiên bản cũ được nâng cấp tại chỗ.
+- Nạp lại dữ liệu mẫu từ đầu: tắt ứng dụng, xóa `habitflow.db` rồi chạy lại (mọi dữ liệu đã nhập sẽ mất).
+- `appsettings.json` (mẫu: `appsettings.example.json`): `Database:Path` là đường dẫn CSDL, `Reminder:PollSeconds` là số giây giữa hai lần
+  kiểm tra lời nhắc (5–3600). Sửa tệp rồi chạy lại, không cần biên dịch.
 
-Mở `http://localhost:5225`, hoặc bấm đúp `ChayHabitFlowWeb.bat`: tự build, bật máy chủ (cửa sổ thu nhỏ, đóng nó để tắt) rồi mở trình duyệt. Dùng chung BLL/DAL/Domain với bản WinForms nhưng có CSDL riêng (`src/HabitFlow.Web/bin/.../Data/habitflow.db`).
-Mở trên điện thoại cùng mạng LAN: chạy thêm `--urls http://0.0.0.0:5225` rồi vào `http://<IP máy>:5225`.
-Nhắc giờ chỉ hiện khi tab còn mở.
+### Dùng trên điện thoại
+
+Điện thoại cùng Wi-Fi với máy tính: bấm đúp `ChayHabitFlowMobile.bat` rồi mở địa chỉ hiện trên màn hình. Nhắc giờ chỉ hiện khi trang còn mở.
 
 Phím tắt: `Ctrl+1…6` chuyển trang, `Ctrl+N` thêm thói quen, `Esc` đóng hộp thoại.
+
+### Bản WinForms
+
+```powershell
+dotnet run --project src/HabitFlow.GUI
+```
+
+Hoặc bấm đúp `ChayHabitFlow.bat`. Bản này có tệp CSDL riêng.
+
+## Đóng gói
+
+```powershell
+dotnet publish src/HabitFlow.Web -c Release -r win-x64 --self-contained -o publish/HabitFlow-Web
+Compress-Archive publish/HabitFlow-Web publish/HabitFlow-Web-win-x64.zip -Force
+```
 
 ## Kiểm thử
 
@@ -58,4 +83,4 @@ Unit test (Domain + Service với mock) và integration test (SQLite thật + d�
 | `src/HabitFlow.GUI` | WinForms: Design System (`Design/`), component tự vẽ (`Controls/`, `Views/`), trang (`Pages/`), hộp thoại (`Dialogs/`), adapter xuất Excel/PDF (`Export/`) |
 | `src/HabitFlow.Web` | Blazor Server: trang (`Components/Pages/`), component (`Components/Shared/`), trạng thái phiên (`State/`), CSS responsive (`wwwroot/app.css`); dùng lại adapter xuất Excel/PDF của GUI |
 | `Database/schema.sql` | lược đồ 9 bảng |
-| `docs/` | phân tích, Design System giao diện, ma trận kiểm thử, đáp án dữ liệu mẫu |
+| `docs/` | phân tích (BFD, DFD, use case, sơ đồ tuần tự: `PhanTich.md`), biểu mẫu, Design System giao diện, ma trận kiểm thử, đáp án dữ liệu mẫu |

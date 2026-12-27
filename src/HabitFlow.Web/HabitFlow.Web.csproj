@@ -26,4 +26,9 @@
     <Compile Include="..\HabitFlow.GUI\Design\Icons.cs" Link="Shared\Icons.cs" />
   </ItemGroup>
 
+  <!-- Tep bam dup de chay, chi nam trong goi dong goi (dotnet publish) -->
+  <ItemGroup>
+    <None Update="ChayUngDung.bat" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
