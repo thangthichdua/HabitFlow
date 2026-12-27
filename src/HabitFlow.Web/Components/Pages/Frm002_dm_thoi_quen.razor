@@ -140,11 +140,11 @@
 
 @if (_categoriesOpen)
 {
-    <CategoryManager Closed="CategoriesClosed" />
+    <Frm008_dm_danh_muc Closed="CategoriesClosed" />
 }
 @if (_detail != null)
 {
-    <HabitDetail Item="_detail" Closed="() => _detail = null" Edit="EditFromDetail" />
+    <Frm012_bc_chi_tiet_thoi_quen Item="_detail" Closed="() => _detail = null" Edit="EditFromDetail" />
 }
 @if (_progress != null)
 {

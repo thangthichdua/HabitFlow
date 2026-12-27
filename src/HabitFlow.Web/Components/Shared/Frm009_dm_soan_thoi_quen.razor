@@ -70,7 +70,7 @@
                 @goal.StartDate.ToString("dd/MM/yyyy") – @goal.EndDate.ToString("dd/MM/yyyy") ·
                 @(goal.Status == PlanStatus.Active ? "Thay đổi áp dụng cho các lượt chưa ghi từ bây giờ." : "Lịch được sinh khi bạn kích hoạt mục tiêu.")
             </div>
-            <ScheduleEditor Form="_schedule" Errors="_errors" Unit="@_unit" />
+            <Frm011_nv_dat_lich Form="_schedule" Errors="_errors" Unit="@_unit" />
         }
     </ChildContent>
     <Footer>

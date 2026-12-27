@@ -10,7 +10,7 @@
 }
 else if (App.Session is not { } session)
 {
-    <Login />
+    <Frm000_dang_nhap />
 }
 else
 {
@@ -77,7 +77,7 @@ else
 
     @if (App.EditingHabit is { } habitId)
     {
-        <HabitEditor HabitId="@(habitId == 0 ? null : habitId)" Closed="App.CloseHabit" />
+        <Frm009_dm_soan_thoi_quen HabitId="@(habitId == 0 ? null : habitId)" Closed="App.CloseHabit" />
     }
 }
 
