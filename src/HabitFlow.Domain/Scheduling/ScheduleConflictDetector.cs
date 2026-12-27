@@ -3,8 +3,6 @@ namespace HabitFlow.Domain;
 /// <summary>Khung giờ [Start, End) của một lượt; hai khung chỉ chạm mép (08:00 kết thúc, 08:00 bắt đầu) là không trùng.</summary>
 public readonly record struct TimeSlot(DateTime Start, DateTime End, string Label)
 {
-    public bool Overlaps(TimeSlot other) => Start < other.End && other.Start < End;
-
     public string Describe() =>
         $"\"{Label}\" {Start:HH:mm}–{End:HH:mm} {Start.ToString("dddd dd/MM/yyyy", Text.Vietnamese)}";
 }

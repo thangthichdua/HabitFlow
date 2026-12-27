@@ -169,7 +169,7 @@
                 ? "Không có lượt nào rơi vào thời hạn đã chọn (từ hôm nay)."
                 : $"Sẽ có {preview.OccurrenceCount} lượt từ hôm nay đến {_end:dd/MM/yyyy} · lượt đầu: {first}{(preview.OccurrenceCount > 3 ? "…" : "")}";
             if (preview.ConflictMessage is { } message)
-                _conflict = $"Trùng khung giờ (BR02): {message} Hãy đổi giờ hoặc lịch lặp trước khi kích hoạt.";
+                _conflict = $"{message} Hãy đổi giờ hoặc lịch lặp trước khi kích hoạt (BR02).";
         }
         catch (HabitFlowException ex)
         {

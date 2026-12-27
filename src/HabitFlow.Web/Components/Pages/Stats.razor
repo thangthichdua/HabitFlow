@@ -1,6 +1,7 @@
 @page "/stats"
 @inherits PageBase
 @inject IJSRuntime JS
+@inject ILogger<Stats> Logger
 
 <PageTitle>Thống kê · HabitFlow</PageTitle>
 
@@ -13,13 +14,14 @@
     <div class="page">
         <PageHeader Title="Thống kê" Subtitle="@($"Từ {from:dd/MM/yyyy} đến {to:dd/MM/yyyy}" + (_categoryId is null ? "" : $" · {CategoryName}"))">
             <Seg Items="Ranges" Value="_range" ValueChanged="RangeChanged" />
-            <select class="input" style="width:auto;height:38px" aria-label="Lọc theo danh mục" @onchange="CategoryChanged">
-                <option value="" selected="@(_categoryId is null)">Tất cả danh mục</option>
+            <select class="input" style="width:auto;height:38px" aria-label="Lọc theo danh mục" value="@(_categoryId?.ToString() ?? "")" @onchange="CategoryChanged">
+                <option value="">Tất cả danh mục</option>
                 @foreach (var c in _categories)
                 {
-                    <option value="@c.Category.Id" selected="@(_categoryId == c.Category.Id)">@c.Category.Name</option>
+                    <option value="@c.Category.Id">@c.Category.Name</option>
                 }
             </select>
+            <button class="btn ghost" disabled="@(!Filtered)" @onclick="ClearFilters"><Icon Name="close" /> Xóa lọc</button>
             <Menu>
                 <Trigger><button class="btn @(_exporting ? "busy" : "")"><Icon Name="download" /> Xuất báo cáo</button></Trigger>
                 <ChildContent>
@@ -90,7 +92,7 @@
             }
             else
             {
-                <ReportView Table="_table" TotalRow="@(_report == 0 ? _table.Rows.Count - 1 : null)" PillColumn="@(_report >= 2 ? 7 : null)" />
+                <ReportView Table="_table" TotalRow="@(_table.Rows.Count - 1)" PillColumn="@(_report >= 2 ? 7 : null)" />
             }
         </section>
     </div>
@@ -99,8 +101,10 @@
 @code {
     private static readonly string[] Ranges = ["7 ngày", "30 ngày", "Tháng này", "3 tháng"];
     private static readonly string[] Reports = ["Theo kỳ (R1)", "Mức duy trì (R2)", "Chưa hoàn thành (R3)", "Lịch sử"];
+    private static readonly string[] FileCodes = ["R1_TheoKy", "R2_MucDuyTri", "R3_ChuaHoanThanh", "LichSu"];
+    private const int DefaultRange = 3;
 
-    private int _range = 3, _report, _period = 1, _status;
+    private int _range = DefaultRange, _report, _period = 1, _status;
     private int? _categoryId;
     private bool _exporting;
     private IReadOnlyList<CategorySummary> _categories = [];
@@ -108,6 +112,8 @@
     private IReadOnlyList<RetentionRow> _retention = [];
     private Dictionary<int, (string Icon, string Color)> _look = [];
     private ReportTable _table = new("", "", [], [], new HashSet<int>());
+
+    private bool Filtered => _range != DefaultRange || _categoryId != null || _status != 0;
 
     private string CategoryName => _categories.FirstOrDefault(c => c.Category.Id == _categoryId)?.Category.Name ?? "Tất cả danh mục";
 
@@ -159,7 +165,15 @@
         Reload();
     }
 
-    /// <summary>Bốn bảng R1, R2, R3, Lịch sử ở dạng chữ đã định dạng (ReportTable) – dùng chung cho màn hình và tệp xuất.</summary>
+    private void ClearFilters()
+    {
+        _range = DefaultRange;
+        _categoryId = null;
+        _status = 0;
+        Reload();
+    }
+
+    /// <summary>Bốn bảng R1, R2, R3, Lịch sử ở dạng chữ đã định dạng (ReportTable) – dùng chung cho màn hình và tệp xuất. Dòng cuối luôn là dòng Tổng.</summary>
     private ReportTable BuildTable(ReportFilter filter)
     {
         var (from, to) = Period();
@@ -178,8 +192,13 @@
                 return new ReportTable($"Báo cáo kế hoạch và thực hiện theo {(_period == 0 ? "tuần" : "tháng")}", subtitle,
                     ["Kỳ", "Đến hạn", "Hoàn thành", "Tỷ lệ", "Điểm thưởng"], rows, new HashSet<int> { 1, 2, 3, 4 });
             case 1:
-                rows.AddRange(Services.Reports.Retention(Session, filter).Select(r => (IReadOnlyList<string>)
+                rows.AddRange(_retention.Select(r => (IReadOnlyList<string>)
                     [r.HabitName, r.CategoryName, $"{r.Streak.Current}", $"{r.Streak.Longest}", $"{r.Stats.Done} / {r.Stats.Due}", r.Stats.RateText]));
+                if (rows.Count > 0)
+                {
+                    var all = new CompletionStats(_retention.Sum(r => r.Stats.Due), _retention.Sum(r => r.Stats.Done), 0);
+                    rows.Add(["Tổng", "", "", "", $"{all.Done} / {all.Due}", all.RateText]);
+                }
                 return new ReportTable("Báo cáo mức duy trì thói quen", subtitle,
                     ["Thói quen", "Danh mục", "Chuỗi hiện tại", "Chuỗi dài nhất", "Hoàn thành / đến hạn", "Tỷ lệ"], rows, new HashSet<int> { 2, 3, 4, 5 });
             case 2:
@@ -194,8 +213,12 @@
         }
     }
 
-    private static ReportTable OccurrenceTable(string title, string subtitle, List<IReadOnlyList<string>> rows) =>
-        new(title, subtitle, ["Ngày", "Giờ", "Thói quen", "Mục tiêu", "Mục tiêu lượt", "Thực tế", "Còn thiếu", "Trạng thái"], rows, new HashSet<int> { 1, 4, 5, 6 });
+    private static ReportTable OccurrenceTable(string title, string subtitle, List<IReadOnlyList<string>> rows)
+    {
+        // Mỗi thói quen một đơn vị (phút, trang, ly) nên chỉ cộng số lượt, không cộng khối lượng.
+        if (rows.Count > 0) rows.Add(["Tổng", "", $"{rows.Count} lượt", "", "", "", "", ""]);
+        return new(title, subtitle, ["Ngày", "Giờ", "Thói quen", "Mục tiêu", "Mục tiêu lượt", "Thực tế", "Còn thiếu", "Trạng thái"], rows, new HashSet<int> { 1, 4, 5, 6 });
+    }
 
     private static IReadOnlyList<string> Occurrence(OccurrenceRecord r, decimal missing)
     {
@@ -213,7 +236,7 @@
             return;
         }
         var extension = exporter.FileFilter.Split("*.").Last().TrimEnd(')', ' ').Split('|')[0];
-        var fileName = $"HabitFlow_{Reports[_report].Split(' ')[0]}_{DateTime.Now:yyyyMMdd}.{extension}";
+        var fileName = $"HabitFlow_{FileCodes[_report]}_{DateTime.Now:yyyyMMdd}.{extension}";
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.{extension}");
         _exporting = true;
         try
@@ -232,7 +255,8 @@
         finally
         {
             _exporting = false;
-            try { File.Delete(path); } catch (IOException) { }
+            try { File.Delete(path); }
+            catch (IOException ex) { Logger.LogWarning(ex, "Không xóa được tệp tạm {Path}", path); }
         }
     }
 }

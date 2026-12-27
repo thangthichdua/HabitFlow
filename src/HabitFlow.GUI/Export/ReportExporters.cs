@@ -19,6 +19,7 @@ public sealed class ExcelReportExporter : IReportExporter
         sheet.Cell(1, 1).Value = table.Title;
         sheet.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
         sheet.Cell(2, 1).Value = table.Subtitle;
+        sheet.Cell(3, 1).Value = ExportedAt();
         for (var c = 0; c < table.Headers.Count; c++)
         {
             var cell = sheet.Cell(4, c + 1);
@@ -43,6 +44,8 @@ public sealed class ExcelReportExporter : IReportExporter
         sheet.Columns().AdjustToContents();
         book.SaveAs(path);
     }
+
+    internal static string ExportedAt() => $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}";
 }
 
 /// <summary>Adapter cho QuestPDF.</summary>
@@ -61,15 +64,19 @@ public sealed class PdfReportExporter : IReportExporter
         page.Header().Column(col =>
         {
             col.Item().Text(table.Title).FontSize(16).SemiBold().FontColor("#173B57");
-            col.Item().PaddingBottom(8).Text(table.Subtitle).FontColor("#5B5F62");
+            col.Item().Text(table.Subtitle).FontColor("#5B5F62");
+            col.Item().PaddingBottom(8).Text(ExcelReportExporter.ExportedAt()).FontColor("#5B5F62");
         });
         page.Content().Table(grid =>
         {
             grid.ColumnsDefinition(c => { foreach (var _ in table.Headers) c.RelativeColumn(); });
             grid.Header(h =>
             {
-                foreach (var header in table.Headers)
-                    h.Cell().Background("#173B57").Padding(4).Text(header).FontColor(Colors.White).SemiBold();
+                for (var c = 0; c < table.Headers.Count; c++)
+                {
+                    var cell = h.Cell().Background("#173B57").Padding(4);
+                    (table.NumericColumns.Contains(c) ? cell.AlignRight() : cell).Text(table.Headers[c]).FontColor(Colors.White).SemiBold();
+                }
             });
             foreach (var row in table.Rows)
                 for (var c = 0; c < row.Count; c++)

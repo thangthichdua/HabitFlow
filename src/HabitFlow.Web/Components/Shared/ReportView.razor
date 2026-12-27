@@ -16,7 +16,7 @@
                 <tr class="@(r == TotalRow ? "total" : "")">
                     @for (var c = 0; c < row.Count; c++)
                     {
-                        if (c == PillColumn)
+                        if (c == PillColumn && r != TotalRow)
                         {
                             <td><span class="pill @(row[c] == "Hoàn thành" ? "success" : row[c] == "Bỏ lỡ" ? "danger" : "warning")">@row[c]</span></td>
                         }

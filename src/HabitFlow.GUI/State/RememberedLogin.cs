@@ -74,14 +74,20 @@ public sealed class RememberedLogin
             var stored = ProtectedData.Unprotect(File.ReadAllBytes(_path), _databaseKey, DataProtectionScope.CurrentUser);
             if (CryptographicOperations.FixedTimeEquals(stored, _current)) TryDelete(_path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            // Token đã bị thu hồi trong CSDL ở trên nên tệp còn sót lại cũng không đăng nhập được.
+            System.Diagnostics.Trace.TraceWarning("Không xóa được tệp ghi nhớ đăng nhập: " + ex.Message);
+        }
         _current = null;
     }
 
     private static void TryDelete(string path)
     {
         try { File.Delete(path); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Không xóa được tệp ghi nhớ đăng nhập: " + ex.Message);
+        }
     }
 }

@@ -94,8 +94,11 @@
         _busy = true;
         _errors.Clear();
         try { await App.RegisterAsync(_newUsername, _fullName, _newPassword, _confirm); }
-        catch (ValidationException ex) when (_errors.TryShow(ex)) { }
-        catch (HabitFlowException ex) { App.Toast(ex.Message, ToastKind.Error); }
+        catch (HabitFlowException ex)
+        {
+            if (!(ex is ValidationException validation && _errors.TryShow(validation)))
+                App.Toast(ex.Message, ToastKind.Error);
+        }
         finally { _busy = false; }
     }
 }

@@ -21,8 +21,6 @@ public static class Format
 
     public static string Date(DateOnly day) => day.ToString("dd/MM/yyyy");
 
-    public static string Short(DateOnly day) => day.ToString("dd/MM");
-
     public static string Number(decimal value) => value.ToString("0.##", Text.Vietnamese);
 
     public static string Percent(decimal? value) => value is { } v ? $"{v.ToString("0.#", Text.Vietnamese)}%" : "—";

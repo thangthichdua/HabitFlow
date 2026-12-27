@@ -68,10 +68,6 @@ public sealed class AppState(WebServices services, ProtectedLocalStorage local, 
     /// <summary>Dữ liệu dùng chung vừa đổi (ví dụ thêm thói quen từ thanh bên): trang đang mở nạp lại.</summary>
     public event Action? DataChanged;
 
-    public void NotifyChanged() => Changed?.Invoke();
-
-    public void NotifyDataChanged() => DataChanged?.Invoke();
-
     // ---------- Đăng nhập ----------
 
     /// <summary>Khôi phục phiên đã ghi nhớ (localStorage) hoặc của tab hiện tại (sessionStorage, mất khi đóng tab).</summary>
@@ -160,7 +156,10 @@ public sealed class AppState(WebServices services, ProtectedLocalStorage local, 
     public async Task ApplyThemeAsync()
     {
         try { await js.InvokeVoidAsync("hf.theme", Prefs.ColorMode, Prefs.Accent); }
-        catch (JSDisconnectedException) { }
+        catch (JSDisconnectedException)
+        {
+            return; // Tab đã đóng: không còn giao diện để đổi màu.
+        }
     }
 
     // ---------- Thông báo & xác nhận ----------

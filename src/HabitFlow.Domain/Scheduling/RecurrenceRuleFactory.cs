@@ -21,8 +21,6 @@ public sealed class RecurrenceRuleFactory
         .Register(MonthlyDayRecurrence.KindKey, spec => new MonthlyDayRecurrence(
             spec.MonthDay ?? throw Missing("MonthDay", "Hãy chọn ngày trong tháng.")));
 
-    public IReadOnlyCollection<string> Kinds => _creators.Keys;
-
     public RecurrenceRuleFactory Register(string kind, Func<RecurrenceSpec, RecurrenceRule> creator)
     {
         if (!_creators.TryAdd(kind, creator))
