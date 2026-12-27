@@ -1,50 +1,69 @@
 # HabitFlow – Phân tích (Khối 1)
 
-Tài liệu nền cho code và cho báo cáo sau này. Lược đồ CSDL đầy đủ: [`Database/schema.sql`](../Database/schema.sql).
+Tài liệu nền cho code và cho báo cáo. Sản phẩm chính là **bản web** (`src/HabitFlow.Web`); "form" trong tài liệu này là một trang hoặc một hộp thoại trên web. Lược đồ CSDL đầy đủ: [`Database/schema.sql`](../Database/schema.sql).
 
 ## 1. Sơ đồ phân cấp chức năng (BFD)
 
-Mỗi nút lá ứng với một form hoặc một hành động trên form (checklist 3.1). Theo khung của thầy: 3 nhánh chung (F1, F2, F5) + 2 nhánh riêng (F3, F4).
+Theo khung của thầy: 3 nhánh chung (F1, F2, F5) + 2 nhánh riêng (F3, F4). Mỗi nút lá là một động từ và ứng với đúng một form (checklist 3.1): 14 chức năng ↔ 14 form.
 
 ```
-HabitFlow
+Quản lý mục tiêu và thói quen cá nhân
 ├── F1 Quản trị hệ thống
-│   ├── F1.1 Đăng nhập / đăng xuất / tự đăng ký ............ frm000_dang_nhap
-│   ├── F1.2 Quản lý tài khoản (Admin) ...................... frm007_tai_khoan + dlg006_tai_khoan
-│   └── F1.3 Hồ sơ, đổi mật khẩu, giao diện, thông báo ...... frm006_cai_dat
-├── F2 Quản lý danh mục
-│   ├── F2.1 Danh mục thói quen (tự tạo, tự sắp xếp) ........ dlg002_danh_muc (mở từ frm002)
-│   └── F2.2 Thói quen (icon, mô tả, danh mục, lưu trữ) ..... frm002_thoi_quen + dlg001_thoi_quen + dlg004_chi_tiet_thoi_quen
-├── F3 Quản lý mục tiêu (kế hoạch)
-│   ├── F3.1 Lập mục tiêu, ưu tiên, cấu hình lịch lặp ....... frm003_muc_tieu + dlg003_muc_tieu + dlg005_lich_thoi_quen
-│   ├── F3.2 Kích hoạt mục tiêu (sinh lịch) ................. dlg003 – nút Kích hoạt
-│   ├── F3.3 Cập nhật mục tiêu đang chạy .................... dlg003 – nút Lưu thay đổi (hoặc đặt lịch từ dlg001)
-│   └── F3.4 Hoàn tất / hủy mục tiêu ........................ dlg003 / menu thẻ mục tiêu
+│   ├── F1.1 Đăng nhập ................. trang Đăng nhập
+│   ├── F1.2 Quản lý tài khoản ......... trang Tài khoản (Admin)
+│   ├── F1.3 Tạo tài khoản ............. hộp Thêm tài khoản (Admin)
+│   └── F1.4 Thiết lập cá nhân ......... trang Cài đặt
+├── F2 Quản lý thói quen
+│   ├── F2.1 Quản lý danh mục .......... hộp Danh mục
+│   ├── F2.2 Tra cứu thói quen ......... trang Thói quen
+│   └── F2.3 Soạn thói quen ............ hộp Thói quen
+├── F3 Quản lý mục tiêu
+│   ├── F3.1 Tra cứu mục tiêu .......... trang Mục tiêu
+│   ├── F3.2 Soạn mục tiêu ............. hộp Mục tiêu
+│   └── F3.3 Đặt lịch thói quen ........ hộp Lịch thói quen
 ├── F4 Theo dõi thực hiện
-│   ├── F4.1 Ghi nhật ký ngày (một chạm, ghi bù, ghi chú) .... frm001_tong_quan – "Việc hôm nay" + "Ghi chú hôm nay"
-│   ├── F4.2 Tra cứu lịch và lịch sử ........................ frm005_thong_ke – bảng "Lịch sử"; dlg004 – lịch sử từng thói quen
-│   ├── F4.3 Nhắc trước giờ thực hiện ....................... frmMain – thông báo Windows + toast (bật/tắt ở frm006)
-│   └── F4.4 Lịch dạng ngày / tuần / tháng ................... frm004_lich
-└── F5 Báo cáo thống kê
-    ├── F5.1 Dashboard hôm nay .............................. frm001_tong_quan
-    ├── F5.2 BC kế hoạch và thực hiện theo tuần/tháng ....... frm005_thong_ke – bảng R1
-    ├── F5.3 BC mức duy trì thói quen ....................... frm005_thong_ke – bảng R2 + "Duy trì tốt nhất / Hay bỏ lỡ"
-    ├── F5.4 BC lượt chưa hoàn thành ........................ frm005_thong_ke – bảng R3
-    └── F5.5 Xuất Excel / PDF ............................... frm005_thong_ke – nút Xuất báo cáo (IReportExporter)
+│   ├── F4.1 Ghi nhật ký ngày .......... trang Tổng quan
+│   └── F4.2 Xem lịch .................. trang Lịch
+└── F5 Lập báo cáo thống kê
+    ├── F5.1 Lập báo cáo ............... trang Thống kê
+    └── F5.2 Xem chi tiết thói quen .... hộp Chi tiết thói quen
 ```
+
+Hủy, Kích hoạt, Hoàn tất, Xuất tệp chỉ là **nút** trên form nên không phải chức năng. Nhắc trước giờ do hệ thống tự chạy, không có form riêng.
+
+### Form ↔ tệp ↔ Service
+
+| Chức năng | Tệp trong `src/HabitFlow.Web/Components` | Service (BLL) |
+|---|---|---|
+| F1.1 | `Layout/Login.razor` | `AuthService.Login`, `Register` |
+| F1.2, F1.3 | `Pages/Accounts.razor` | `AccountService` |
+| F1.4 | `Pages/Settings.razor` | `AuthService.UpdateProfile`, `ChangePassword` |
+| F2.1 | `Shared/CategoryManager.razor` | `CategoryService` |
+| F2.2 | `Pages/Habits.razor` | `ReportService.Board`, `HabitService` |
+| F2.3 | `Shared/HabitEditor.razor` | `HabitService`, `PlanService.ScheduleHabit` |
+| F3.1 | `Pages/Goals.razor` | `ReportService.Goals` |
+| F3.2 | `Shared/GoalEditor.razor` | `PlanService.SaveDraft`, `Preview`, `Activate`, `UpdateActive`, `Complete`, `Cancel` |
+| F3.3 | hộp lịch trong `Shared/GoalEditor.razor` + `Shared/ScheduleEditor.razor` | `RecurrenceRuleFactory.Create` (qua `PlanService`) |
+| F4.1 | `Pages/Home.razor`, `Shared/ProgressDialog.razor` | `JournalService.GetToday`, `Record`, `SaveNote` |
+| F4.2 | `Pages/Calendar.razor` | `ReportService.Search` |
+| F5.1 | `Pages/Stats.razor` | `ReportService.PlanVsActual`, `Retention`, `Incomplete`, `Search`; `IReportExporter` |
+| F5.2 | `Shared/HabitDetail.razor` | `ReportService.Search` |
+| (tự động) | `Layout/MainLayout.razor` | `ReminderService.CollectDue` |
+
+Mẫu giấy tương ứng với từng form: [`BieuMau.md`](BieuMau.md).
 
 ## 2. Use case
 
 | UC | Tên | Tác nhân | Form | Service | Giao dịch phức hợp |
 |----|-----|----------|------|---------|--------------------|
-| UC01 | Đăng nhập, tạo tài khoản | Khách | frm000 | `AuthService` | – |
-| UC02 | Quản lý danh mục và thói quen | Member | frm001 | `CategoryService`, `HabitService` | – |
-| UC03 | Lập và kích hoạt kế hoạch | Member | frm002 | `PlanService.Activate` | **Có**: Plans, PlanHabits, PlanHabitWeekdays, HabitOccurrences |
-| UC04 | Cập nhật kế hoạch đang chạy | Member | frm002 | `PlanService.UpdateActive` | **Có**: sửa PlanHabits, xóa lượt tương lai chưa ghi nhận, sinh lại |
-| UC05 | Lưu nhật ký ngày | Member | frm003 | `JournalService.Save` | **Có**: DailyJournals, JournalEntries, trạng thái + thưởng của HabitOccurrences |
-| UC06 | Tra cứu lịch sử (lọc đa tiêu chí) và xem lịch biểu tuần/tháng | Member | frm004, frm008 | `OccurrenceQueryService` | – |
-| UC07 | Xem dashboard, xuất báo cáo | Member | frm005 | `ReportService`, `IReportExporter` | – |
-| UC08 | Quản trị tài khoản | Admin | frm006 | `AccountService` | – |
+| UC01 | Đăng nhập, tự đăng ký | Khách | F1.1 | `AuthService` | – |
+| UC02 | Quản lý danh mục và thói quen | Member | F2.1, F2.2, F2.3 | `CategoryService`, `HabitService` | – |
+| UC03 | Lập và kích hoạt mục tiêu | Member | F3.2, F3.3 | `PlanService.Activate` | **Có**: Plans, PlanHabits, PlanHabitWeekdays, HabitOccurrences |
+| UC04 | Cập nhật mục tiêu đang chạy | Member | F3.2, F3.3 | `PlanService.UpdateActive` | **Có**: sửa PlanHabits, xóa lượt tương lai chưa ghi nhận, sinh lại |
+| UC05 | Ghi nhật ký ngày | Member | F4.1, F4.2 | `JournalService.Record` | **Có**: DailyJournals, JournalEntries, trạng thái + thưởng của HabitOccurrences |
+| UC06 | Xem lịch, tra cứu lịch sử | Member | F4.2, F5.1, F5.2 | `ReportService.Search` | – |
+| UC07 | Lập và xuất báo cáo | Member | F5.1 | `ReportService`, `IReportExporter` | – |
+| UC08 | Quản trị tài khoản | Admin | F1.2, F1.3 | `AccountService` | – |
 
 ## 3. Quy tắc nghiệp vụ (tiền / hậu điều kiện)
 
@@ -59,14 +78,14 @@ HabitFlow
 | BR07 Lịch sử | Kế hoạch Đang chạy được sửa | Lượt đã ghi nhận và lượt quá khứ giữ nguyên (TargetSnapshot); chỉ lượt tương lai chưa ghi nhận được sinh lại | `Plan.UpdateHabit`, `PlanService` |
 | BR08 Trạng thái | Nháp → Đang chạy → Hoàn tất / Hủy | Chuyển trạng thái khác bị guard chặn (`InvalidStateTransitionException`); hủy kế hoạch xóa lượt tương lai chưa ghi nhận, giữ lịch sử | `Plan` |
 | BR09 Danh mục trước | Người dùng đã có ≥1 danh mục | Thói quen gắn đúng danh mục của mình; không xóa danh mục còn thói quen (CSDL cũng chặn bằng khóa ngoại kép) | `Habit`, `CategoryService` |
-| BR10 Phân quyền | Mọi lời gọi Service mang `UserContext` | Đọc/sửa dữ liệu của người khác → `AuthorizationException`; Admin không đọc nhật ký cá nhân | Guard trong mọi Service |
+| BR10 Phân quyền | Mọi lời gọi Service mang `UserSession` | Đọc/sửa dữ liệu của người khác → `AuthorizationException`; Admin không đọc nhật ký cá nhân | Guard trong mọi Service |
 | BR11 Nhắc | 0 ≤ độ sớm < chu kỳ | Mỗi lượt nhắc tối đa 1 lần (`ReminderSentAt`) | `ReminderService` |
 
 Giới hạn chống treo UI: kế hoạch ≤ 5 năm; mỗi thói quen ≤ 3.000 lượt/kế hoạch.
 
 Giới hạn số lượng (`Quantity`): mục tiêu mặc định, mục tiêu mỗi lượt và kết quả thực tế nằm trong [0; 1.000.000] – giá trị lớn hơn bị từ chối ngay ở ô nhập, để cột REAL của SQLite luôn đọc lại đúng giá trị đã ghi.
 
-Ghi nhớ đăng nhập: CSDL chỉ lưu bản băm SHA-256 của token (`Users.RememberTokenHash`); token gốc nằm trong tệp trên máy, được DPAPI bảo vệ theo tài khoản Windows. Đăng xuất, đổi/đặt lại mật khẩu hoặc bị khóa đều thu hồi token.
+Ghi nhớ đăng nhập: CSDL chỉ lưu bản băm SHA-256 của token (`Users.RememberTokenHash`); token gốc do trình duyệt giữ ở dạng đã mã hóa (`ProtectedLocalStorage`, hoặc `ProtectedSessionStorage` khi không chọn ghi nhớ). Đăng xuất, đổi/đặt lại mật khẩu hoặc bị khóa đều thu hồi token.
 
 ## 4. Ma trận phân quyền
 
@@ -89,7 +108,22 @@ Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp ph�
 - Thuộc tính lịch sử: `HabitOccurrences.TargetSnapshot` (giống `DonGiaBan` trong `ChiTietHoaDon`).
 - Cột thêm cho giao diện mới: `Habits.Icon`, `Habits.Description` (biểu tượng, mô tả thói quen); `Plans.Priority` (mức ưu tiên); `PlanHabits.ScheduleStartDate` (ngày bắt đầu riêng của thói quen trong mục tiêu, NULL = theo mục tiêu); `Users.RememberTokenHash` (băm token ghi nhớ đăng nhập).
 
-## 6. Form và wireframe (đã duyệt D1; giao diện làm lại theo phong cách Notion/Habitify ngày 30/11/2026 – xem docs/ui/DesignSystem.md)
+## 6. Wireframe ban đầu (duyệt D1 ngày 30/11/2026)
+
+> Đây là bản phác trước khi viết code, giữ lại để đối chiếu quá trình thiết kế. Tên `frm...` là mã form lúc phác thảo.
+> Giao diện hiện tại đã gộp và đổi tên theo bảng ở mục 1; phong cách xem `docs/ui/DesignSystem.md`.
+
+| Form lúc phác thảo | Form hiện tại |
+|---|---|
+| frm000_dang_nhap | F1.1 trang Đăng nhập |
+| frm001_dm_danh_muc_thoi_quen | F2.1 hộp Danh mục, F2.2 trang Thói quen, F2.3 hộp Thói quen |
+| frm002_nv_lap_ke_hoach | F3.1 trang Mục tiêu, F3.2 hộp Mục tiêu, F3.3 hộp Lịch thói quen |
+| frm003_nv_nhat_ky_ngay | F4.1 trang Tổng quan |
+| frm004_nv_tra_cuu_lich | F5.1 trang Thống kê – bảng Lịch sử |
+| frm005_bc_dashboard | F4.1 trang Tổng quan (số liệu hôm nay), F5.1 trang Thống kê (R1–R3) |
+| frm006_ht_tai_khoan | F1.2 trang Tài khoản, F1.3 hộp Thêm tài khoản |
+| frm007_ht_ho_so | F1.4 trang Cài đặt |
+| frm008_nv_lich_bieu | F4.2 trang Lịch |
 
 Luồng người dùng mới: **Tạo tài khoản → Danh mục → Thói quen → Kế hoạch → Kích hoạt → Nhật ký hằng ngày → Dashboard.**
 
@@ -264,3 +298,53 @@ Thông báo nhắc (khay hệ thống): *"Sắp đến giờ: Đọc sách 20 tr
 2. **Người dùng tự đăng ký** ngay ở form đăng nhập (vai trò Member). Admin vẫn có thể tạo tài khoản trong frm007.
 3. Dashboard **"Hôm nay" hiện ngay** trên shell sau khi đăng nhập.
 4. Bổ sung frm008: lịch biểu dạng tuần và tháng (như mẫu `teams/week.png`, `teams/month.png`).
+
+## 8. Sơ đồ luồng dữ liệu (DFD)
+
+Kho dữ liệu: D1 = `Users`; D2 = `HabitCategories`, `Habits`; D3 = `Plans`, `PlanHabits`, `PlanHabitWeekdays`; D4 = `HabitOccurrences`; D5 = `DailyJournals`, `JournalEntries`.
+Một kho được vẽ lặp lại ở nhiều chỗ để các luồng không cắt nhau. Nguồn: [`diagrams/dfd.tex`](diagrams/dfd.tex).
+
+**Mức khung cảnh**
+
+![DFD mức khung cảnh](diagrams/dfd-0-khung-canh.png)
+
+**Mức đỉnh** – 5 tiến trình trùng 5 nhánh BFD
+
+![DFD mức đỉnh](diagrams/dfd-1-muc-dinh.png)
+
+**Mức dưới đỉnh – F3 Quản lý mục tiêu.** Trước khi ghi lượt mới, F3.2 đọc các khung giờ đã có ở D4 để chặn trùng lịch (BR02).
+
+![DFD F3](diagrams/dfd-2-f3-muc-tieu.png)
+
+**Mức dưới đỉnh – F4 Theo dõi thực hiện.** Đánh dấu trên lịch (F4.2) đi qua đúng luồng ghi của F4.1 nên quy tắc chỉ nằm một chỗ.
+
+![DFD F4](diagrams/dfd-2-f4-thuc-hien.png)
+
+## 9. Sơ đồ hành vi
+
+Nguồn hai sơ đồ tuần tự: [`diagrams/sequence.tex`](diagrams/sequence.tex). Tên thông điệp là tên hàm thật, đặt breakpoint ở hàm đó thì Call Stack khớp thứ tự trên sơ đồ.
+
+**Tuần tự 1 – Kích hoạt mục tiêu (UC03)**: `GoalEditor.ActivateAsync` → `PlanService.Activate`. Khung `loop` là `Plan.GenerateSchedule`, khung `alt` là `ScheduleConflictDetector.EnsureNone`.
+
+![Tuần tự kích hoạt mục tiêu](diagrams/sequence-kich-hoat.png)
+
+**Tuần tự 2 – Ghi nhật ký một chạm (UC05)**: `Home.Toggle` → `JournalService.Record`. Khung `loop` là `foreach` trong `JournalService.Save`, khung `alt` là ba nhánh của `HabitOccurrence.RecordResult`.
+
+![Tuần tự ghi nhật ký](diagrams/sequence-ghi-nhat-ky.png)
+
+**Trạng thái của mục tiêu (BR08)** – `Plan.AllowedTransitions`; chuyển ngoài sơ đồ → `InvalidStateTransitionException`.
+
+```mermaid
+stateDiagram-v2
+    state "Nháp" as D
+    state "Đang chạy" as A
+    state "Hoàn tất" as C
+    state "Đã hủy" as X
+    [*] --> D
+    D --> A : Activate() [≥ 1 thói quen, không trùng giờ]
+    D --> X : Cancel()
+    A --> C : Complete()
+    A --> X : Cancel()
+    C --> [*]
+    X --> [*]
+```

@@ -1,0 +1,97 @@
+% DFD 3 mức của HabitFlow. Biên dịch: xelatex dfd.tex (mỗi sơ đồ một trang)
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{fontspec}\setmainfont{Segoe UI}
+\usetikzlibrary{arrows.meta,shapes.geometric}
+\tikzset{
+  proc/.style={draw,ellipse,fill=blue!7,align=center,font=\small,minimum width=3.6cm,minimum height=1.5cm,inner sep=1pt},
+  ent/.style={draw,fill=orange!12,align=center,font=\small\bfseries,text width=2cm},
+  lab/.style={font=\scriptsize,align=center,fill=white,inner sep=1.5pt},
+  f/.style={-Stealth},
+}
+% Kho dữ liệu: hai vạch ngang. #1 tên node, #2 tọa độ, #3 nhãn
+\newcommand{\store}[3]{\node[align=center,font=\small,fill=black!5,minimum width=3.7cm,minimum height=.75cm,inner sep=2pt] (#1) at #2 {#3};
+  \draw (#1.north west) -- (#1.north east) (#1.south west) -- (#1.south east);}
+% Hai luồng với Thành viên: #1 tiến trình, #2 y, #3 vào, #4 ra
+\newcommand{\io}[4]{\draw[f] (1.1,#2+.28) -- node[lab]{#3} (#1.west |- 0,#2+.28);
+  \draw[f] (#1.west |- 0,#2-.28) -- node[lab]{#4} (1.1,#2-.28);}
+\newcommand{\rd}[3]{\draw[f] (#2.west) -- node[lab,pos=.42]{#3} (#1);}
+\newcommand{\rw}[3]{\draw[Stealth-Stealth] (#1) -- node[lab,pos=.55]{#3} (#2.west);}
+\newcommand{\DA}{D1 Tài khoản}\newcommand{\DB}{D2 Danh mục, thói quen}\newcommand{\DC}{D3 Mục tiêu, lịch lặp}
+\newcommand{\DD}{D4 Lượt thực hiện}\newcommand{\DE}{D5 Nhật ký ngày}
+\begin{document}
+
+% ---------- Trang 1: mức khung cảnh
+\begin{tikzpicture}
+\node[ent,minimum height=2.4cm] (m) at (0,0) {Thành viên};
+\node[proc,minimum width=4.6cm,minimum height=2.6cm] (s) at (8,0) {\textbf{Hệ thống quản lý}\\\textbf{mục tiêu và}\\\textbf{thói quen cá nhân}};
+\node[ent,minimum height=2.4cm] (a) at (15.5,0) {Quản trị viên};
+\draw[f] (m.east |- 0,.6) -- node[lab]{thông tin đăng nhập, thói quen,\\mục tiêu, kết quả, điều kiện báo cáo} ([yshift=.6cm]s.west);
+\draw[f] ([yshift=-.6cm]s.west) -- node[lab]{lịch, lời nhắc, cảnh báo trùng giờ,\\báo cáo, tệp Excel/PDF} (m.east |- 0,-.6);
+\draw[f] (a.west |- 0,.6) -- node[lab]{thông tin tài khoản,\\lệnh khóa / mở khóa} ([yshift=.6cm]s.east);
+\draw[f] ([yshift=-.6cm]s.east) -- node[lab]{danh sách tài khoản,\\kết quả xử lý} (a.west |- 0,-.6);
+\end{tikzpicture}
+
+% ---------- Trang 2: mức đỉnh
+\begin{tikzpicture}
+\node[ent,minimum height=17.4cm] (m) at (0,-8) {Thành viên};
+\node[proc] (f1) at (7,0) {\textbf{F1}\\Quản trị hệ thống};
+\node[proc] (f2) at (7,-2.6) {\textbf{F2}\\Quản lý thói quen};
+\node[proc] (f3) at (7,-6) {\textbf{F3}\\Quản lý mục tiêu};
+\node[proc] (f4) at (7,-10.2) {\textbf{F4}\\Theo dõi thực hiện};
+\node[proc] (f5) at (7,-15) {\textbf{F5}\\Lập báo cáo thống kê};
+\node[ent,minimum height=1cm,text width=2.6cm] (a) at (7,2.9) {Quản trị viên};
+\draw[f] ([xshift=-.7cm]a.south) -- node[lab,left]{tài khoản, vai trò,\\lệnh khóa / mở} ([xshift=-.7cm]f1.north);
+\draw[f] ([xshift=.7cm]f1.north) -- node[lab,right]{danh sách\\tài khoản} ([xshift=.7cm]a.south);
+\io{f1}{0}{đăng ký, đăng nhập, hồ sơ}{phiên đăng nhập, báo lỗi}
+\io{f2}{-2.6}{danh mục, thói quen}{danh sách thói quen}
+\io{f3}{-6}{mục tiêu, lịch lặp, lệnh kích hoạt}{số lượt dự kiến, báo trùng giờ}
+\io{f4}{-10.2}{kết quả thực tế, ghi chú}{việc hôm nay, lịch, lời nhắc}
+\io{f5}{-15}{điều kiện lọc}{báo cáo R1–R3, tệp Excel/PDF}
+\store{s1}{(15.8,0)}{\DA}      \rw{f1}{s1}{mật khẩu băm, trạng thái khóa}
+\store{s2}{(15.8,-2.6)}{\DB}   \rw{f2}{s2}{danh mục, thói quen}
+\store{s3a}{(15.8,-4.6)}{\DB}  \rd{f3}{s3a}{thói quen còn dùng}
+\store{s3b}{(15.8,-6)}{\DC}    \rw{f3}{s3b}{mục tiêu, trạng thái, lịch}
+\store{s3c}{(15.8,-7.4)}{\DD}  \rw{f3}{s3c}{khung giờ đã có / lượt mới sinh}
+\store{s4a}{(15.8,-8.8)}{\DC}  \rd{f4}{s4a}{trạng thái mục tiêu}
+\store{s4b}{(15.8,-10.2)}{\DD} \rw{f4}{s4b}{lượt chờ / kết quả, điểm}
+\store{s4c}{(15.8,-11.6)}{\DE} \rw{f4}{s4c}{ghi chú, dòng nhật ký}
+\store{s5a}{(15.8,-13)}{\DB}   \rd{f5}{s5a}{tên, danh mục}
+\store{s5b}{(15.8,-14.4)}{\DC} \rd{f5}{s5b}{tên mục tiêu}
+\store{s5c}{(15.8,-15.8)}{\DD} \rd{f5}{s5c}{trạng thái, điểm thưởng}
+\store{s5d}{(15.8,-17.2)}{\DE} \rd{f5}{s5d}{kết quả thực tế}
+\end{tikzpicture}
+
+% ---------- Trang 3: mức dưới đỉnh, F3
+\begin{tikzpicture}
+\node[ent,minimum height=10.4cm] (m) at (0,-4.6) {Thành viên};
+\node[proc] (p1) at (7,-.4) {\textbf{F3.1}\\Tra cứu mục tiêu};
+\node[proc] (p2) at (7,-4.4) {\textbf{F3.2}\\Soạn mục tiêu};
+\node[proc] (p3) at (7,-8.6) {\textbf{F3.3}\\Đặt lịch thói quen};
+\io{p1}{-.4}{trạng thái cần lọc}{thẻ mục tiêu, tiến độ}
+\io{p2}{-4.4}{tên, hạn chót, lệnh kích hoạt}{số lượt dự kiến, báo trùng giờ}
+\io{p3}{-8.6}{tần suất, giờ, thời lượng, nhắc}{báo lỗi tại ô nhập}
+\draw[f] (p3) -- node[lab]{lịch lặp hợp lệ} (p2);
+\store{a1}{(15.8,.3)}{\DC}     \rd{p1}{a1}{mục tiêu, hạn chót}
+\store{a2}{(15.8,-1.1)}{\DD}   \rd{p1}{a2}{số lượt đạt / tổng}
+\store{b1}{(15.8,-3)}{\DB}     \rd{p2}{b1}{thói quen còn dùng}
+\store{b2}{(15.8,-4.4)}{\DC}   \rw{p2}{b2}{mục tiêu, trạng thái}
+\store{b3}{(15.8,-5.8)}{\DD}   \rw{p2}{b3}{khung giờ đã có / lượt mới sinh}
+\store{c1}{(15.8,-8.6)}{\DB}   \rd{p3}{c1}{thói quen, đơn vị đo}
+\end{tikzpicture}
+
+% ---------- Trang 4: mức dưới đỉnh, F4
+\begin{tikzpicture}
+\node[ent,minimum height=7.6cm] (m) at (0,-2.9) {Thành viên};
+\node[proc] (p1) at (7,-.6) {\textbf{F4.1}\\Ghi nhật ký ngày};
+\node[proc] (p2) at (7,-5.4) {\textbf{F4.2}\\Xem lịch};
+\io{p1}{-.6}{kết quả thực tế, ghi chú}{việc hôm nay, lượt ghi bù}
+\io{p2}{-5.4}{kỳ xem, danh mục}{lịch ngày / tuần / tháng}
+\draw[f] (p2) -- node[lab]{lượt được đánh dấu} (p1);
+\store{a1}{(15.8,.8)}{\DC}     \rd{p1}{a1}{trạng thái mục tiêu}
+\store{a2}{(15.8,-.6)}{\DD}    \rw{p1}{a2}{lượt chờ / trạng thái, điểm}
+\store{a3}{(15.8,-2)}{\DE}     \rw{p1}{a3}{ghi chú, dòng nhật ký}
+\store{b1}{(15.8,-4)}{\DB}     \rd{p2}{b1}{tên, màu danh mục}
+\store{b2}{(15.8,-5.4)}{\DD}   \rd{p2}{b2}{lượt theo giờ}
+\store{b3}{(15.8,-6.8)}{\DE}   \rd{p2}{b3}{ghi chú ngày}
+\end{tikzpicture}
+\end{document}

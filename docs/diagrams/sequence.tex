@@ -1,0 +1,108 @@
+% Sơ đồ tuần tự hai giao dịch phức hợp. Biên dịch: xelatex sequence.tex (mỗi sơ đồ một trang)
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{fontspec}\setmainfont{Segoe UI}\setmonofont[Scale=.92]{Consolas}
+\usetikzlibrary{arrows.meta}
+\tikzset{
+  head/.style={draw,fill=blue!7,align=center,font=\small,minimum height=.95cm,text width=2.75cm,inner sep=2pt},
+  t/.style={font=\scriptsize,above,inner sep=1.5pt,fill=white,fill opacity=.85,text opacity=1},
+  g/.style={font=\scriptsize\bfseries,anchor=west,inner sep=1pt,fill=white},
+}
+% \life{tên}{x}{nhãn}{y cuối}
+\newcommand{\life}[4]{\node[head] at (#2,0) {#3}; \coordinate (#1) at (#2,0); \draw[dashed,black!55] (#2,-.48) -- (#2,#4);}
+\newcommand{\msg}[4]{\draw[-Stealth] (#1 |- 0,#3) -- node[t]{\texttt{#4}} (#2 |- 0,#3);}
+\newcommand{\txt}[4]{\draw[-Stealth] (#1 |- 0,#3) -- node[t]{#4} (#2 |- 0,#3);}
+\newcommand{\ret}[4]{\draw[-{Stealth[open]},dashed] (#1 |- 0,#3) -- node[t]{#4} (#2 |- 0,#3);}
+\newcommand{\self}[3]{\draw[-Stealth] (#1 |- 0,#2) -- ++(.45,0) -- ++(0,-.32) -- ++(-.45,0);
+  \node[font=\scriptsize,anchor=west,fill=white,inner sep=1pt] at ([xshift=.52cm]#1 |- 0,#2-.16) {#3};}
+% \frm{loại}{x1}{y1}{x2}{y2}
+\newcommand{\frm}[5]{\draw[thick,black!70] (#2,#3) rectangle (#4,#5);
+  \node[draw=black!70,thick,fill=yellow!20,font=\scriptsize\bfseries,anchor=north west,minimum width=.9cm] at (#2,#3) {#1};}
+\begin{document}
+
+% ---------- Trang 1: UC03 Kích hoạt mục tiêu
+\begin{tikzpicture}
+\life{u}{0}{Thành viên}{-17.2}
+\life{ge}{3.6}{\textbf{GoalEditor}\\(trang Web)}{-17.2}
+\life{ps}{7.6}{\textbf{PlanService}\\(BLL)}{-17.2}
+\life{uw}{12.4}{\textbf{IUnitOfWork}\\(SqliteUnitOfWork)}{-17.2}
+\life{pl}{16.2}{plan : \textbf{Plan}\\(Domain)}{-17.2}
+\life{ph}{20.2}{\textbf{PlanHabit}\\(Domain)}{-17.2}
+\life{cd}{24}{\textbf{Schedule-}\\\textbf{ConflictDetector}}{-17.2}
+\txt{u}{ge}{-1.1}{bấm “Kích hoạt”, xác nhận}
+\msg{ge}{ps}{-1.6}{SaveDraft(session, input)}
+\ret{ps}{ge}{-2.1}{planId}
+\msg{ge}{ps}{-2.6}{Activate(session, planId)}
+\self{ps}{-2.9}{\texttt{Access.RequireMember(session)}}
+\msg{ps}{uw}{-3.8}{IUnitOfWorkFactory.Begin()}
+\msg{ps}{uw}{-4.3}{Plans.FindById(planId)}
+\ret{uw}{ps}{-4.8}{plan}
+\self{ps}{-5.1}{\texttt{Access.Owned(plan, ...)} – đúng chủ (BR10)}
+\msg{ps}{pl}{-6}{Activate()}
+\self{pl}{-6.2}{[Nháp, có $\geq$ 1 thói quen] \texttt{MoveTo(Active)} (BR08)}
+\msg{ps}{pl}{-7}{GenerateSchedule(hôm nay)}
+\frm{loop}{14.4}{-7.3}{22.4}{-9.1}
+\node[g] at (15.4,-7.52) {[mỗi thói quen trong mục tiêu]};
+\msg{pl}{ph}{-8.2}{GenerateOccurrences(...)}
+\ret{ph}{pl}{-8.8}{danh sách HabitOccurrence}
+\ret{pl}{ps}{-9.5}{schedule}
+\msg{ps}{uw}{-10}{Occurrences.Search(...)}
+\ret{uw}{ps}{-10.5}{khung giờ của mục tiêu đang chạy khác}
+\msg{ps}{cd}{-11}{EnsureNone(existing, candidates) – BR02}
+\frm{alt}{-1.6}{-11.3}{25.6}{-17}
+\node[g] at (-.6,-11.52) {[có hai khung giờ chồng nhau]};
+\ret{cd}{ps}{-12}{ScheduleConflictException}
+\msg{ps}{uw}{-12.5}{Dispose() → Rollback}
+\ret{ps}{ge}{-13}{ngoại lệ}
+\ret{ge}{u}{-13.5}{báo trùng giờ, vẫn là Nháp}
+\draw[dashed,black!70] (-1.6,-13.8) -- (25.6,-13.8);
+\node[g] at (-1.5,-14.02) {[không trùng]};
+\msg{ps}{uw}{-14.5}{Plans.Update(plan)}
+\msg{ps}{uw}{-15}{Occurrences.AddRange(...)}
+\msg{ps}{uw}{-15.5}{Commit()}
+\ret{ps}{ge}{-16}{thành công}
+\ret{ge}{u}{-16.6}{“Đã kích hoạt mục tiêu…”}
+\end{tikzpicture}
+
+% ---------- Trang 2: UC05 Ghi nhật ký một chạm
+\begin{tikzpicture}
+\life{u}{0}{Thành viên}{-17.9}
+\life{ho}{3.6}{\textbf{Home}\\(trang Tổng quan)}{-17.9}
+\life{js}{7.6}{\textbf{JournalService}\\(BLL)}{-17.9}
+\life{uw}{12.6}{\textbf{IUnitOfWork}\\(SqliteUnitOfWork)}{-17.9}
+\life{dj}{17}{journal :\\\textbf{DailyJournal}}{-17.9}
+\life{oc}{21.2}{occurrence :\\\textbf{HabitOccurrence}}{-17.9}
+\life{en}{25}{\textbf{JournalEntry}\\(Domain)}{-17.9}
+\txt{u}{ho}{-1.1}{bấm vòng tròn của một lượt}
+\msg{ho}{js}{-1.6}{Record(session, id, target)}
+\self{js}{-1.9}{\texttt{Access.RequireMember(session)}}
+\msg{js}{uw}{-2.8}{IUnitOfWorkFactory.Begin()}
+\msg{js}{uw}{-3.3}{Occurrences.FindByIds(userId, ids)}
+\ret{uw}{js}{-3.8}{records (thiếu lượt → AuthorizationException)}
+\msg{js}{uw}{-4.3}{Plans.FindById(planId)}
+\self{js}{-4.6}{\texttt{plan.EnsureAcceptsResults()} – BR08}
+\msg{js}{uw}{-5.5}{Journals.FindByDate(userId, today)}
+\ret{uw}{js}{-6}{journal (chưa có → tạo mới)}
+\frm{loop}{-1.6}{-6.3}{26.6}{-15.4}
+\node[g] at (-.6,-6.52) {[mỗi lượt có kết quả thay đổi]};
+\msg{js}{dj}{-7.1}{Record(occurrence, actual, now)}
+\msg{dj}{oc}{-7.6}{RecordResult(actual, now)}
+\frm{alt}{-1.3}{-7.9}{26.3}{-13.9}
+\node[g] at (-.3,-8.12) {[ngày tương lai, hoặc quá 2 ngày ghi bù (BR04)]};
+\ret{oc}{js}{-8.7}{BusinessRuleException}
+\msg{js}{uw}{-9.2}{Dispose() → Rollback}
+\ret{js}{ho}{-9.7}{ngoại lệ}
+\ret{ho}{u}{-10.2}{thông báo lỗi}
+\draw[dashed,black!70] (-1.3,-10.5) -- (26.3,-10.5);
+\node[g] at (-1.2,-10.72) {[thực tế $\geq$ mục tiêu (BR03)]};
+\self{oc}{-11.1}{Done; +1 điểm nếu ghi trước giờ}
+\draw[dashed,black!70] (-1.3,-12.1) -- (26.3,-12.1);
+\node[g] at (-1.2,-12.32) {[thực tế $<$ mục tiêu]};
+\self{oc}{-12.7}{Pending; 0 điểm}
+\msg{dj}{en}{-14.4}{new JournalEntry(...) hoặc Update(...)}
+\msg{js}{uw}{-15}{Occurrences.Update(occurrence)}
+\msg{js}{uw}{-15.9}{Journals.Save(journal)}
+\msg{js}{uw}{-16.4}{Commit()}
+\ret{js}{ho}{-16.9}{thành công}
+\ret{ho}{u}{-17.5}{cập nhật số liệu, báo điểm}
+\end{tikzpicture}
+\end{document}
