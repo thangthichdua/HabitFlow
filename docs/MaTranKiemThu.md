@@ -1,6 +1,6 @@
 # Ma trận truy vết kiểm thử (Rule ↔ TC ↔ Code)
 
-Unit test chạy không cần CSDL: `dotnet test tests/HabitFlow.UnitTests`. Giá trị kỳ vọng tính tay, không chép công thức của sản phẩm.
+Unit test chạy không cần CSDL: `dotnet test tests/HabitFlow.UnitTests`. Giá trị kỳ vọng được tính thủ công, không sao chép công thức của sản phẩm.
 Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = chuyển trạng thái, EX = ngoại lệ.
 
 ## Unit test – tầng Domain
@@ -53,9 +53,9 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 | TC | Loại (checklist 5.2) | Kiểm gì |
 |----|----------------------|---------|
 | IT01 | Dữ liệu mẫu | Đủ 9 bảng, ≥ 150 bản ghi, 4 trạng thái kế hoạch, 3 trạng thái lượt, từ 09/2026, có lượt n–n |
-| IT02 | **Đa bảng** | Kích hoạt kế hoạch: Plans + PlanHabitWeekdays + HabitOccurrences (14 lượt tính tay) |
+| IT02 | **Đa bảng** | Kích hoạt kế hoạch: Plans + PlanHabitWeekdays + HabitOccurrences (14 lượt, tính thủ công) |
 | IT03 | **Rollback tiêm lỗi** | Lỗi giả lập sau khi đã ghi 5 lượt → trạng thái vẫn Nháp, số lượt không đổi |
-| IT04 | **Báo cáo khớp tính tay** | R1 tháng/tuần, R2, R3 khớp `docs/DapAnDuLieuMau.md` |
+| IT04 | **Báo cáo khớp kết quả tính thủ công** | R1 tháng/tuần, R2, R3 khớp `docs/DapAnDuLieuMau.md` |
 | IT05 | **RBAC tại Service** | Bình hủy kế hoạch / ghi lượt của An, Admin đọc danh mục → bị chặn; dữ liệu không đổi |
 | IT06 | Cập nhật kế hoạch (UC04) | Lượt quá khứ giữ mục tiêu 20, lượt tương lai sinh lại với 25, số lượt tương lai không đổi |
 | IT07 | Ghi bù + bảo mật | Ghi bù lượt 28/11 vào nhật ký 30/11, không thưởng; mật khẩu chỉ lưu dạng băm, salt khác nhau |
@@ -71,7 +71,7 @@ Kỹ thuật: EP = phân lớp tương đương, BVA = giá trị biên, ST = ch
 
 ## Kiểm tra đột biến (mutation) – Cổng K1, 30/11/2026, chạy lại 28/12/2026
 
-Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit test; đột biến "sống sót" nghĩa là bộ test có lỗ hổng. Số trong bảng là của lần chạy lại (118 unit + 16 integration).
+Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit test; đột biến không bị phát hiện cho thấy bộ kiểm thử còn thiếu ca. Số trong bảng là của lần chạy lại (118 unit + 16 integration).
 
 | Đột biến | Test FAIL | Kết quả |
 |----------|----------:|---------|
@@ -92,7 +92,7 @@ Mỗi đột biến được tiêm riêng rồi chạy lại toàn bộ unit tes
 | B1 BR10: bỏ kiểm chủ sở hữu kế hoạch | 1 | 1 | Bị bắt |
 | B2 ACID: Dispose Commit thay vì Rollback | 0 | 1 | Bị bắt |
 | B3 BR10: bỏ kiểm lượt của người khác | 1 | 1 | Bị bắt |
-| B4 SQL: lấy kết quả cũ nhất thay vì mới nhất | 0 | 1 | Bị bắt (lần đầu **sống sót** → bổ sung IT08) |
+| B4 SQL: lấy kết quả cũ nhất thay vì mới nhất | 0 | 1 | Bị bắt (lần đầu **không bị phát hiện** → bổ sung IT08) |
 | B5 SQL: lọc "đến ngày" lệch 1 ngày | 0 | 6 | Bị bắt |
 | B6 R3: bỏ lượt còn chờ | 0 | 1 | Bị bắt |
 | B7 BR02: không kiểm trùng khi kích hoạt | 1 | 0 | Bị bắt |

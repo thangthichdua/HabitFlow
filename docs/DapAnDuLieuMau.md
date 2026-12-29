@@ -1,6 +1,6 @@
-# Dữ liệu mẫu và đáp án tính tay
+# Dữ liệu mẫu và kết quả tính thủ công
 
-Nguồn: `src/HabitFlow.DAL/DemoDataSeeder.cs`. Dữ liệu được tạo bằng cách **mô phỏng người dùng thao tác qua các Service** (đồng hồ giả chạy từ 20/08/2026 đến 27/11/2026), nên mọi bản ghi đều đã đi qua quy tắc nghiệp vụ. Mốc tham chiếu: **Thứ Hai 30/11/2026, 12:00**. Khi app nạp dữ liệu vào ngày khác, mọi mốc được dời cùng số ngày; đáp án dưới đây đúng với mốc tham chiếu (integration test `IT04` dùng đúng mốc này).
+Nguồn: `src/HabitFlow.DAL/DemoDataSeeder.cs`. Dữ liệu được tạo bằng cách **mô phỏng người dùng thao tác qua các Service** (đồng hồ giả chạy từ 20/08/2026 đến 27/11/2026), nên mọi bản ghi đều được kiểm tra qua các quy tắc nghiệp vụ. Mốc tham chiếu: **Thứ Hai 30/11/2026, 12:00**. Khi ứng dụng nạp dữ liệu vào ngày khác, mọi mốc được tịnh tiến cùng số ngày; đáp án dưới đây đúng với mốc tham chiếu (integration test `IT04` dùng đúng mốc này).
 
 ## Tài khoản demo
 

@@ -1,7 +1,7 @@
 # Biểu mẫu nghiệp vụ ↔ form trên web
 
-Trước khi có phần mềm, người dùng theo dõi thói quen bằng sổ hoặc bảng giấy. Bốn biểu mẫu dưới đây mô tả các tờ giấy đó;
-mỗi ô trên giấy ứng với một ô nhập hoặc một cột trên web và một cột trong CSDL.
+Bốn biểu mẫu dưới đây do tác giả xây dựng, mô phỏng cách theo dõi thói quen bằng sổ tay; đây không phải biểu mẫu thu thập từ thực tế.
+Mỗi trường trên biểu mẫu tương ứng với một ô nhập hoặc một cột trên web và một cột trong CSDL.
 
 | Biểu mẫu | Chức năng | Form trên web |
 |---|---|---|
@@ -32,7 +32,7 @@ mỗi ô trên giấy ứng với một ô nhập hoặc một cột trên web v
 | Dòng chi tiết | Mấy giờ, trong bao lâu | Giờ, Thời lượng | `PlanHabits.StartTime`, `DurationMinutes` |
 | Dòng chi tiết | Mục tiêu mỗi lần | Mục tiêu mỗi lượt | `PlanHabits.TargetValue` |
 
-Trên giấy, người dùng phải tự dò xem hai việc có trùng giờ không. Trên web, hệ thống tự dò khi xem trước và khi kích hoạt (BR02).
+Với biểu mẫu giấy, người dùng phải tự kiểm tra trùng giờ. Trên web, hệ thống tự động kiểm tra khi xem trước và khi kích hoạt (BR02).
 
 ## BM03 – Nhật ký thực hiện hằng ngày (Master–Detail)
 
@@ -49,7 +49,7 @@ Trên giấy, người dùng phải tự dò xem hai việc có trùng giờ kh�
 
 | Cột trên giấy | Cột trên web (bảng R1) | Cách tính |
 |---|---|---|
-| Tuần / tháng | Kỳ | gom `HabitOccurrences.DueAt` theo tuần hoặc tháng |
+| Tuần / tháng | Kỳ | nhóm `HabitOccurrences.DueAt` theo tuần hoặc tháng |
 | Số lần phải làm | Đến hạn | số lượt đã đến hạn (BR06) |
 | Số lần làm đủ | Hoàn thành | số lượt trạng thái Hoàn thành |
 | Tỷ lệ | Tỷ lệ | Hoàn thành ÷ Đến hạn, làm tròn 1 chữ số |

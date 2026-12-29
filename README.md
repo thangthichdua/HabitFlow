@@ -1,18 +1,21 @@
 # HabitFlow
 
-Hệ thống quản lý mục tiêu và thói quen cá nhân (Habit Tracker): tạo thói quen, gom thành mục tiêu có hạn chót với lịch lặp tùy chỉnh,
-đánh dấu hoàn thành một chạm, xem lịch ngày/tuần/tháng, nhắc trước giờ thực hiện, thống kê và xuất báo cáo Excel/PDF.
+Hệ thống quản lý mục tiêu và thói quen cá nhân (Habit Tracker): xây dựng thói quen, tổ chức thành mục tiêu có thời hạn với lịch lặp tùy chỉnh,
+ghi nhận kết quả bằng một chạm, xem lịch ngày/tuần/tháng, nhắc trước giờ thực hiện, thống kê và xuất báo cáo Excel/PDF.
 
 Bài tập lớn học phần Lập trình hướng đối tượng (MI4090), đề tài Xây dựng Hệ thống Thông tin Quản lý.
 
-Sản phẩm chính là **bản web** (`src/HabitFlow.Web`, Blazor Server). Bản WinForms (`src/HabitFlow.GUI`) dùng chung BLL/DAL/Domain, giữ lại để
-chứng minh đổi giao diện không phải sửa tầng nghiệp vụ.
+Sản phẩm chính là **bản web** (`src/HabitFlow.Web`, Blazor Server). Bản WinForms (`src/HabitFlow.GUI`) dùng chung BLL/DAL/Domain, được giữ lại
+để minh chứng việc thay đổi giao diện không yêu cầu sửa tầng nghiệp vụ.
 
 ## Chạy ứng dụng
 
 ### Cách 1 – Gói đã đóng gói (không cần cài .NET)
 
-Giải nén `HabitFlow-Web-win-x64.zip`, bấm đúp `ChayUngDung.bat`. Trình duyệt tự mở `http://localhost:5225`; đóng cửa sổ "HabitFlow Web" trên
+Gói thực thi không lưu trong kho mã nguồn: sử dụng thư mục `chay-ngay/HabitFlow-Web` trong hồ sơ nộp, hoặc tự tạo `HabitFlow-Web-win-x64.zip` theo
+mục [Đóng gói](#đóng-gói) rồi giải nén.
+
+Bấm đúp `ChayUngDung.bat`. Trình duyệt tự mở `http://localhost:5225`; đóng cửa sổ "HabitFlow Web" trên
 taskbar để tắt. Yêu cầu Windows 10/11 64-bit.
 
 ### Cách 2 – Từ mã nguồn
@@ -70,7 +73,7 @@ dotnet test
 
 Kết quả hiện tại: 118 unit test + 16 integration test, tất cả đạt.
 
-Unit test (Domain + Service với mock) và integration test (SQLite thật + dữ liệu mẫu, số liệu đối chiếu đáp án tính tay trong
+Unit test (Domain + Service với mock) và integration test (SQLite thật + dữ liệu mẫu, số liệu đối chiếu kết quả tính thủ công trong
 `docs/DapAnDuLieuMau.md`). Ma trận truy vết quy tắc ↔ test: `docs/MaTranKiemThu.md`.
 
 ## Cấu trúc

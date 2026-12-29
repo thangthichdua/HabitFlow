@@ -1,10 +1,10 @@
 # HabitFlow – Phân tích (Khối 1)
 
-Tài liệu nền cho code và cho báo cáo. Sản phẩm chính là **bản web** (`src/HabitFlow.Web`); "form" trong tài liệu này là một trang hoặc một hộp thoại trên web. Lược đồ CSDL đầy đủ: [`Database/schema.sql`](../Database/schema.sql).
+Tài liệu phân tích làm cơ sở cho mã nguồn và báo cáo. Sản phẩm chính là **bản web** (`src/HabitFlow.Web`); "form" trong tài liệu này là một trang hoặc một hộp thoại trên web. Lược đồ CSDL đầy đủ: [`Database/schema.sql`](../Database/schema.sql).
 
 ## 1. Sơ đồ phân cấp chức năng (BFD)
 
-Theo khung của thầy: 3 nhánh chung (F1, F2, F5) + 2 nhánh riêng (F3, F4). Mỗi nút lá là một động từ và ứng với đúng một form (checklist 3.1): 14 chức năng ↔ 14 form.
+Gồm 3 nhánh chung (F1, F2, F5) và 2 nhánh riêng (F3, F4). Tên mỗi nút lá bắt đầu bằng động từ và tương ứng với đúng một form: 14 chức năng ↔ 14 form.
 
 ```
 Quản lý mục tiêu và thói quen cá nhân
@@ -29,7 +29,7 @@ Quản lý mục tiêu và thói quen cá nhân
     └── F5.2 Xem chi tiết thói quen .... hộp Chi tiết thói quen
 ```
 
-Hủy, Kích hoạt, Hoàn tất, Xuất tệp chỉ là **nút** trên form nên không phải chức năng. Nhắc trước giờ do hệ thống tự chạy, không có form riêng.
+Hủy, Kích hoạt, Hoàn tất, Xuất tệp là các **thao tác** trên form nên không được biểu diễn trong BFD. Chức năng nhắc trước giờ do hệ thống tự động thực hiện, không có form riêng.
 
 ### Form ↔ tệp ↔ Service
 
@@ -50,7 +50,7 @@ Hủy, Kích hoạt, Hoàn tất, Xuất tệp chỉ là **nút** trên form nê
 | F5.2 | `Shared/Frm012_bc_chi_tiet_thoi_quen.razor` | `ReportService.Search` |
 | (tự động) | `Layout/MainLayout.razor` | `ReminderService.CollectDue` |
 
-Mẫu giấy tương ứng với từng form: [`BieuMau.md`](BieuMau.md).
+Biểu mẫu tương ứng với từng form: [`BieuMau.md`](BieuMau.md).
 
 ## 2. Use case
 
@@ -96,7 +96,7 @@ Ghi nhớ đăng nhập: CSDL chỉ lưu bản băm SHA-256 của token (`Users.
 | Danh mục, thói quen, kế hoạch, nhật ký, báo cáo | – | ✔ (chỉ dữ liệu của mình) | ✘ |
 | Khóa / mở khóa, đặt lại mật khẩu tài khoản khác | – | ✘ | ✔ |
 
-Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp phụ trên giao diện.
+Quyền được kiểm tra tại Service (BR10); việc ẩn/hiện menu chỉ là lớp hỗ trợ trên giao diện.
 
 ## 5. Mô hình dữ liệu (tóm tắt ERD)
 
@@ -110,7 +110,7 @@ Quyền được kiểm ở Service (BR10); menu ẩn/hiện chỉ là lớp ph�
 
 ## 6. Wireframe ban đầu (duyệt D1 ngày 30/11/2026)
 
-> Đây là bản phác trước khi viết code, giữ lại để đối chiếu quá trình thiết kế. Tên `frm...` là mã form lúc phác thảo.
+> Đây là bản phác thảo trước khi lập trình, được giữ lại để đối chiếu quá trình thiết kế. Tên `frm...` là mã form lúc phác thảo.
 > Giao diện hiện tại đã gộp và đổi tên theo bảng ở mục 1; phong cách xem `docs/ui/DesignSystem.md`.
 
 | Form lúc phác thảo | Form hiện tại |
@@ -225,7 +225,7 @@ Bên trái là danh sách nhật ký (Master); chọn một ngày thì bên ph�
 
 ### frm008_nv_lich_bieu – thời khóa biểu tuần / tháng (F4.4)
 
-Theo hai ảnh mẫu `teams/week.png`, `teams/month.png`. Chọn chế độ ở trên cùng: **[Tuần] [Tháng]**; lọc nhanh theo danh mục.
+Chọn chế độ ở trên cùng: **[Tuần] [Tháng]**; lọc nhanh theo danh mục.
 
 ```
 Chế độ TUẦN
@@ -297,7 +297,7 @@ Thông báo nhắc (khay hệ thống): *"Sắp đến giờ: Đọc sách 20 tr
 1. Form con mở **trong vùng giữa của shell, mỗi lần một form**, đúng như wireframe.
 2. **Người dùng tự đăng ký** ngay ở form đăng nhập (vai trò Member). Admin vẫn có thể tạo tài khoản trong frm007.
 3. Dashboard **"Hôm nay" hiện ngay** trên shell sau khi đăng nhập.
-4. Bổ sung frm008: lịch biểu dạng tuần và tháng (như mẫu `teams/week.png`, `teams/month.png`).
+4. Bổ sung frm008: lịch biểu dạng tuần và tháng.
 
 ## 8. Sơ đồ luồng dữ liệu (DFD)
 
